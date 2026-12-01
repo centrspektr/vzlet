@@ -197,6 +197,7 @@
   .pstats{display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 16px;}
   .pstat{background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:8px 12px; min-width:110px;}
   .pstat b{display:block; font-size:18px; color:var(--accent);} .pstat span{font-size:12px; color:var(--dim);}
+  .pt-more{margin:14px 0 4px;} .pt-more>summary{min-height:44px; display:flex; align-items:center; cursor:pointer; color:var(--dim); font-size:14px;}
   .pt-cls{display:flex; gap:6px; margin:4px 0 10px; flex-wrap:wrap;}
   .pt-cls button{flex:1 1 90px; min-height:44px; background:none; border:1px solid var(--line); border-radius:10px; color:var(--text); font:inherit; font-size:14px; cursor:pointer;}
   .pt-cls button.on{border-color:var(--accent); color:var(--accent);}
@@ -1242,7 +1243,7 @@ function ptBlock(name){
   const cnt=d=>all.filter(t=>my.some(l=>l.drone===d&&l.track===t)).length;
   const done=all.filter(t=>best[t]!==undefined), todo=all.filter(t=>best[t]===undefined), pc=all.length?Math.round(done.length/all.length*100):0;
   const row=(t,ok)=>`<div class="pt-row ${ok?'':'todo'}"><span class="n">${esc(t)} <small>${esc(simLbl(simOf(t)))}</small></span><span class="t">${ok?fmtLap(best[t]):'осталось'}</span></div>`;
-  return `<h3 style="margin-top:6px">Трассы: пройдено и осталось</h3>
+  return `<h3 style="margin-top:6px">Трассы: что летал и что осталось</h3>
     <div class="pt-cls">${used.map(d=>`<button type="button" data-d="${esc(d)}" class="${d===ptCls?'on':''}">${dIc(d)} ${esc(d)}<small>${cnt(d)} из ${all.length}</small></button>`).join('')}</div>
     <p class="pt-sum">Класс ${esc(ptCls)}: пройдено <b>${done.length}</b> из ${all.length}, осталось <b>${todo.length}</b></p><div class="pt-bar"><i style="width:${pc}%"></i></div>
     ${todo.length?`<div class="pt-h">Осталось пролететь (${todo.length})</div>${todo.map(t=>row(t,0)).join('')}`:'<p class="sub">Все трассы этого класса пройдены 🎉</p>'}
@@ -1260,12 +1261,13 @@ function openPilot(name){
   const byTrack={}; my.forEach(l=>(byTrack[l.track]=byTrack[l.track]||[]).push(l));
   const best=bestFor(name,'');
   let html=`<h2>${esc(pnm(p['Пилот']))}</h2><p class="sub">${esc(p['Класс']||'')}</p>
+    <div id="ptBox">${ptBlock(name)}</div>
+    <details class="pt-more"><summary>Подробности: рейтинг, заезды, динамика</summary>
     <div class="pstats"><div class="pstat"><b>${ratingFor(p).v}</b><span>рейтинг${ratingFor(p).manual?' (вручную)':''}</span></div>
     <div class="pstat"><b>${esc(p['Налёт, ч']||'0')}</b><span>налёт, ч</span></div>
     <div class="pstat"><b>${my.length}</b><span>заездов записано</span></div>
     <div class="pstat"><b>${my.reduce((a,l)=>a+l.crash,0)}</b><span>аварий всего</span></div>
     <div class="pstat"><b>${best?fmtLap(best.sec):'-'}</b><span>лучший круг${best?' · '+esc(best.track):''}</span></div></div>`;
-  html += `<div id="ptBox">${ptBlock(name)}</div>`;
   html += Object.entries(byTrack).map(([t,ls])=>{
     ls.sort((a,b)=>(parseDate(a.date)||0)-(parseDate(b.date)||0));
     const bst=Math.min(...ls.map(l=>l.sec)), first=ls[0].sec, f=String(ls[0].fmt||'').toLowerCase();
@@ -1278,6 +1280,7 @@ function openPilot(name){
       ${spark(ls)}
       <table><thead><tr><th>Дата</th><th>Время круга</th><th>К прошлому</th><th>Аварии</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }).join('') || '<p class="empty">Заездов пока нет.</p>';
+  html += '</details>';
   if(MODE!=='public'){
     html += `<h3 style="margin-top:16px">Добавить заезд</h3>
       <div class="addlap"><label>Дата<input id="al-date" value="${todayStr()}"></label>
