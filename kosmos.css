@@ -43,3 +43,7 @@ html.kz .mn-hero .mn-s1{color:#9fb3cc}
   .kz-orb{animation:none!important;stroke-dashoffset:0}
   html.kz .mn-hero::before{animation:none;opacity:1}
 }
+
+/* 01.12: переключатель вида (меню ⚙): по умолчанию строгий, космос включается классом kz и запоминается (vzKosmos) */
+html:not(.kz) .kz-w,html:not(.kz) .kz-sky{display:none}
+html.kz .mn-tl{display:none}
