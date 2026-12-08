@@ -5,7 +5,7 @@
 .mg-chips button{flex:none;border:1px solid rgba(120,170,255,.28);background:rgba(10,18,40,.6);color:#b9cbe6;font:500 13px/1 inherit;font-family:inherit;padding:9px 13px;border-radius:999px;cursor:pointer;transition:background .25s,color .25s,border-color .25s,box-shadow .25s}
 .mg-chips button.no{opacity:.55}
 .mg-chips button.on{background:rgba(79,179,255,.18);border-color:#5fd0ff;color:#fff;box-shadow:0 0 14px rgba(79,179,255,.45)}
-.mg-stage{position:relative;height:clamp(520px,150vw,680px);border-radius:18px;overflow:hidden;
+.mg-stage{position:relative;height:clamp(620px,185vw,820px);border-radius:18px;overflow:hidden;
   background:radial-gradient(ellipse at 50% 50%,rgba(34,70,150,.34),rgba(8,14,34,.9) 62%),#070b18;border:1px solid rgba(100,150,255,.16)}
 .mg-core{position:absolute;left:0;top:0;z-index:3;width:clamp(96px,26vw,138px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px;
   background:radial-gradient(circle at 35% 30%,#7fe0ff,#2d8cff 55%,#3a45d8);color:#fff;box-shadow:0 0 0 6px rgba(79,179,255,.12),0 0 38px rgba(79,179,255,.6);transition:transform .9s cubic-bezier(.3,.7,.2,1)}
@@ -49,3 +49,27 @@
 .mg-nd.mg-pl.mg-ta{animation:mgPulse 2.6s ease-in-out infinite}
 @keyframes mgPulse{0%,100%{box-shadow:0 0 12px rgba(95,208,255,.5)}50%{box-shadow:0 0 26px rgba(95,208,255,.95)}}
 @media (prefers-reduced-motion:reduce){.mg-sub.fade,.mg-nd.mg-pl.mg-ta{animation:none!important}}
+
+/* ось: ближе к центру = лучше место */
+.mg-ax{position:absolute;z-index:0;pointer-events:none;border-top:1px dashed rgba(120,170,255,.28);height:0;transform:translateY(-.5px)}
+.mg-ax span{position:absolute;top:6px;font-size:11px;color:#7d93b0;white-space:nowrap}
+.mg-ax span:first-child{left:0}.mg-ax span:last-child{right:0}
+.mg-ax.v{border-top:0;border-left:1px dashed rgba(120,170,255,.28);width:0;transform:translateX(-.5px)}
+.mg-ax.v span{top:auto;left:8px}.mg-ax.v span:first-child{top:0}.mg-ax.v span:last-child{bottom:0}
+.mg-ax{transition:none}
+
+/* кирпичики и полосы */
+.mg-ln{display:none}
+.mg-nd,.mg-nd.mg-pl{width:clamp(92px,27vw,132px);height:56px;min-height:0;aspect-ratio:auto;border-radius:9px;padding:4px 6px}
+.mg-nd.mg-pl{width:clamp(88px,26vw,116px)}
+.mg-nd b{font-size:clamp(11px,3vw,13px)}
+.mg-nd small{font-size:clamp(9.5px,2.5vw,11px)}
+.mg-band{position:absolute;z-index:0;border-radius:12px;background:rgba(40,80,170,.07);border:1px solid rgba(100,150,255,.12);transition:left .9s cubic-bezier(.3,.7,.2,1),top .9s cubic-bezier(.3,.7,.2,1),width .9s cubic-bezier(.3,.7,.2,1),height .9s cubic-bezier(.3,.7,.2,1),opacity .5s}
+.mg-b0.mg-band{background:rgba(60,180,255,.1);border-color:rgba(95,208,255,.3)}
+.mg-bl{position:absolute;z-index:1;font-size:11px;letter-spacing:.04em;color:#8fb0d8;text-transform:uppercase;white-space:nowrap;transition:left .9s cubic-bezier(.3,.7,.2,1),top .9s cubic-bezier(.3,.7,.2,1),opacity .5s;pointer-events:none}
+.mg-ax span{display:none}
+.mg-stage{transition:height .6s ease}
+@media (min-width:760px){.mg-stage{height:min(72vh,640px)}}
+@media (max-width:759px){.mg-stage{min-height:430px;height:auto}}
+.mg-stage.init .mg-band,.mg-stage.init .mg-bl{opacity:0!important}
+@media (prefers-reduced-motion:reduce){.mg-band,.mg-bl,.mg-stage{transition:none!important}}
