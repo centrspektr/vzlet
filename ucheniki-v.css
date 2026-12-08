@@ -160,3 +160,4 @@ li.sopen .inf{opacity:1;transform:none;transition:opacity .7s var(--ease) 1.3s,t
   .tw{grid-template-columns:auto 1fr;grid-template-areas:"v t" "c t"}
   .tw .t{grid-row:1 / span 2}
 }
+.tw .t b{transform-origin:100% 60%}
