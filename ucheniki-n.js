@@ -24,8 +24,9 @@ if (!ON) return;
 const LSK = 'vzlet_uc2';
 const VIEWS = [['roll', 'Ученики'], ['table', 'Таблица'], ['cards', 'Карточки'], ['tracks', 'Трассы'], ['pilot', 'Ученик']];
 const SORTS = [['name', 'По имени'], ['done', 'По пройденным'], ['recent', 'По свежести']];
-const UC = { sim: '', d: '', view: 'pilot', cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
+const UC = { sim: '', d: '', view: 'pilot', pv: 'a', foldOpen: 0, shutB: { todo: 1 }, cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
 try { const sv = JSON.parse(localStorage.getItem(LSK) || '{}'); ['sim', 'd', 'view', 'cmp', 'sort'].forEach(k => { if (sv[k] !== undefined) UC[k] = sv[k]; }); } catch (e) {}
+try { const q = (location.search.match(/[?&]v=([abc])/) || [])[1] || localStorage.getItem('vzlet_ucpv'); if (q === 'a' || q === 'b' || q === 'c') UC.pv = q; } catch (e) {}
 if (!UC.sim) UC.sim = (window.SRX && window.SRX.SR.sim) || '';
 if (!UC.d) UC.d = (window.SRX && window.SRX.SR.d) || '';
 const save = () => { try { localStorage.setItem(LSK, JSON.stringify({ sim: UC.sim, d: UC.d, view: UC.view, cmp: UC.cmp, sort: UC.sort })); } catch (e) {} };
@@ -73,7 +74,7 @@ function calc() {
 const cellOf = (k, t) => (CALC.cell[k] && CALC.cell[k][t]) || null;
 
 /* ---------- каркас ---------- */
-const root = document.createElement('div'); root.id = 'ucScreen'; root.setAttribute('role', 'main');
+const root = document.createElement('div'); root.id = 'ucScreen'; root.className = 'br'; root.setAttribute('role', 'main');
 root.innerHTML = '<div class="uc-top" id="ucTop"></div><div class="uc-ctl" id="ucCtl"></div><div class="uc-main" id="ucMain"><div class="uc-opt" id="ucOpt"></div><div id="ucBody"></div></div><div class="uc-sheet" id="ucSheet" hidden></div>';
 document.body.appendChild(root);
 
@@ -225,6 +226,59 @@ function spark(runs) {
   const y = s => mx === mn ? H / 2 : 3 + (H - 6) * (s - mn) / (mx - mn);
   return '<svg class="uc-sp" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + v.map((s, i) => (i * st).toFixed(1) + ',' + y(s).toFixed(1)).join(' ') + '"/><circle cx="' + ((v.indexOf(mn)) * st).toFixed(1) + '" cy="' + y(mn).toFixed(1) + '" r="2.6"/></svg>';
 }
+/* ---------- варианты вида "Ученик": А список с полосами, Б таблица-лента, В список с живой линией-разделителем ---------- */
+const PVS = [['a', 'А · Список'], ['b', 'Б · Лента'], ['c', 'В · Линия']];
+function pvData(C, k, c, t) {
+  const x = c[t]; if (!x) return null;
+  const r = C.best[t] / x.best, last = x.runs[x.runs.length - 1], first = x.runs[0];
+  return { x, r, last, pl: C.place(k, t), tot: C.total(t), gain: x.runs.length > 1 ? first.sec - x.best : 0 };
+}
+function pvRowA(C, k, c, t, i, dv) {
+  const d = pvData(C, k, c, t), p = UC.pilot, at = ' data-p="' + esc(p) + '" data-t="' + esc(t) + '" data-e="1"';
+  const sty = ' style="--i:' + Math.min(i, 14) + (dv ? ';--k:' + i : '') + '"', cl = dv ? ' dvi' : '';
+  if (!d) return '<button type="button" class="pa-r todo' + cl + '"' + at + sty + '><span class="pa-n"><b>' + esc(t) + '</b><small>ещё не летал</small></span><span class="pa-add">' + (canWrite() ? 'вписать' : '-') + '</span></button>';
+  const sub = 'заездов ' + d.x.runs.length + (d.last.sec !== d.x.best ? ' · последний ' + fmt(d.last.sec) : '') + (d.gain > 0.004 ? ' · с первого раза быстрее на ' + d.gain.toFixed(2) : '');
+  return '<button type="button" class="pa-r ' + (UC.cmp ? heat(d.r) : 'h0') + cl + '"' + at + sty + '><span class="pa-n"><b>' + esc(t) + '</b><small>' + sub + '</small></span>' +
+    '<span class="pa-bar" aria-hidden="true"><i style="--w:' + (UC.cmp ? (100 * d.r).toFixed(0) : 100) + '%"></i></span>' + spark(d.x.runs) + '<em>' + fmt(d.x.best) + '</em>' +
+    (UC.cmp ? '<u>' + (d.pl > 1 ? d.pl + '-е из ' + d.tot + '<br>' + dd(d.x.best - C.best[t]) + ' с' : 'лучшее<br>из ' + d.tot) + '</u>' : '') + '</button>';
+}
+function pvSplit(C, c) {
+  const done = C.TS.filter(t => c[t]).sort((a, b) => c[a].best / C.best[a] - c[b].best / C.best[b] || 0);
+  /* пройденные: сначала самые сильные относительно лучшего на трассе; непройденные - в порядке трасс */
+  return { done: UC.cmp ? done : C.TS.filter(t => c[t]), todo: C.TS.filter(t => !c[t]) };
+}
+function pvA(C, k, c) {
+  const S = pvSplit(C, c), fo = UC.foldOpen;
+  return '<div class="pv pv-a"><div class="pa-h"><b>Пройденные</b><span>' + S.done.length + ' из ' + C.TS.length + (UC.cmp ? ' · полоса - насколько близко к лучшему на трассе' : '') + '</span></div>' +
+    '<div class="pa-l">' + (S.done.length ? S.done.map((t, i) => pvRowA(C, k, c, t, i)).join('') : '<p class="pa-none">Пока нет пройденных трасс на этом классе.</p>') + '</div>' +
+    (S.todo.length ? '<div class="pa-f' + (fo ? ' open' : '') + '"><button type="button" class="pa-fold" aria-expanded="' + !!fo + '"><span>Ещё не летал</span><i>' + S.todo.length + '</i><s aria-hidden="true"></s></button><div class="pa-fb"><div class="pa-l">' + S.todo.map((t, i) => pvRowA(C, k, c, t, i)).join('') + '</div></div></div>' : '') + '</div>';
+}
+function pvB(C, k, c) {
+  const S = pvSplit(C, c), p = UC.pilot, shut = UC.shutB;
+  const row = t => { const d = pvData(C, k, c, t); if (!d) return '<tr class="pb-row todo" data-p="' + esc(p) + '" data-t="' + esc(t) + '"><td class="pb-t">' + esc(t) + '</td><td colspan="5" class="pb-x">ещё не летал' + (canWrite() ? ' · нажмите, чтобы вписать время' : '') + '</td></tr>';
+    return '<tr class="pb-row ' + (UC.cmp ? heat(d.r) : 'h0') + '" data-p="' + esc(p) + '" data-t="' + esc(t) + '"><td class="pb-t">' + esc(t) + '</td><td class="pb-n">' + d.x.runs.length + '</td><td class="pb-b"><b>' + fmt(d.x.best) + '</b></td><td class="pb-l">' + fmt(d.last.sec) + '</td><td class="pb-s">' + spark(d.x.runs) + '</td><td class="pb-p">' + (UC.cmp ? (d.pl > 1 ? d.pl + '-е из ' + d.tot + ' <small>' + dd(d.x.best - C.best[t]) + '</small>' : 'лучшее') : '') + '</td></tr>'; };
+  const grp = (id, ttl, arr) => '<tbody class="pb-g' + (shut[id] ? ' shut' : '') + '" data-g="' + id + '"><tr class="pb-gh"><td colspan="6"><button type="button" class="pb-gt" aria-expanded="' + !shut[id] + '"><span>' + ttl + '</span><i>' + arr.length + '</i><s aria-hidden="true"></s></button></td></tr>' + arr.map(row).join('') + '</tbody>';
+  return '<div class="pv pv-b"><div class="pb-w"><table class="pb"><thead><tr><th>Трасса</th><th class="pb-n">Заездов</th><th class="pb-b">Лучшее</th><th class="pb-l">Последнее</th><th class="pb-s">Динамика</th><th class="pb-p">' + (UC.cmp ? 'Место' : '') + '</th></tr></thead>' +
+    (S.done.length ? grp('done', 'Летал', S.done) : '') + (S.todo.length ? grp('todo', 'Не летал', S.todo) : '') + '</table></div></div>';
+}
+function pvC(C, k, c) {
+  const S = pvSplit(C, c), blk = (ttl, sm, rows, n0) => '<section class="dvb"><div class="dvh"><h2>' + ttl + '</h2><small>' + sm + '</small><i class="dvs"></i><i class="dvd a"></i><i class="dvd b"></i></div><div class="dvbb">' + rows + '</div></section>';
+  return '<div class="pv pv-c dvw"><i class="dvr"><i></i></i>' +
+    blk('Пройденные', S.done.length + ' из ' + C.TS.length, '<div class="pa-l">' + (S.done.length ? S.done.map((t, i) => pvRowA(C, k, c, t, i, 1)).join('') : '<p class="pa-none">Пока нет пройденных трасс.</p>') + '</div>') +
+    (S.todo.length ? blk('Ещё не летал', S.todo.length + ' ' + plural(S.todo.length, 'трасса', 'трассы', 'трасс'), '<div class="pa-l">' + S.todo.map((t, i) => pvRowA(C, k, c, t, i, 1)).join('') + '</div>') : '') + '</div>';
+}
+function pvSwitch() { return '<div class="pv-sw" id="pvSw"><span>Оформление</span>' + PVS.map(v => '<button type="button" class="' + (UC.pv === v[0] ? 'on' : '') + '" data-pv="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>'; }
+function pilotList(C, k, c) { return pvSwitch() + (UC.pv === 'b' ? pvB : UC.pv === 'c' ? pvC : pvA)(C, k, c); }
+/* линия-разделитель (вариант В): блоки рисуются по очереди, каждый - когда виден */
+function dvStart() {
+  const w = document.querySelector('.dvw'); if (!w) return;
+  const blks = [].slice.call(w.querySelectorAll('.dvb')), geo = () => blks.forEach(b => { const h = b.querySelector('.dvh').offsetHeight; if (h) b.style.setProperty('--bhh', h + 'px'); });
+  const R = RM(); const go = () => { geo(); w.classList.add('go'); if (R) { blks.forEach(b => b.classList.add('on')); return; }
+    const q = []; let busy = 0; const pump = () => { if (busy || !q.length) return; busy = 1; q.shift().classList.add('on'); setTimeout(() => { busy = 0; pump(); }, 1400); };
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !e.target._s) { e.target._s = 1; q.push(e.target); q.sort((a, b) => blks.indexOf(a) - blks.indexOf(b)); pump(); } }), { root: g('ucMain'), rootMargin: '0px 0px -8% 0px' });
+    setTimeout(() => blks.forEach(b => io.observe(b)), 500); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+}
 function viewPilot() {
   const C = CALC;
   const PL = C.P; if (!PL.length) return none('Ученики не найдены', '');
@@ -235,14 +289,7 @@ function viewPilot() {
   const bt = mine.sort((a, b) => c[a].best - c[b].best)[0];
   let h = chips + '<div class="uc-pc"><div class="uc-pch"><h2>' + nm(UC.pilot) + '</h2><span class="uc-dtag">' + esc(UC.d) + '</span>' + (canWrite() ? '<button type="button" class="uc-plus" data-p="' + esc(UC.pilot) + '">+ время</button>' : '') + '</div>' +
     '<div class="uc-st"><div><b>' + p.done + ' из ' + C.TS.length + '</b><span>трасс пройдено</span></div><div><b>' + p.runs + '</b><span>заездов</span></div><div><b>' + (bt ? fmt(c[bt].best) : '-') + '</b><span>' + (bt ? 'лучшее: ' + esc(bt) : 'лучшее время') + '</span></div><div><b>' + crash + '</b><span>аварий всего</span></div>' + (UC.cmp ? '<div><b>' + p.gold + '</b><span>лучших на трассах</span></div>' : '') + '</div>' + legend();
-  h += '<div class="uc-pl">' + C.TS.map((t, i) => {
-    const x = c[t];
-    if (!x) return '<button type="button" class="uc-pr todo" data-p="' + esc(UC.pilot) + '" data-t="' + esc(t) + '" data-e="1" style="--i:' + Math.min(i, 14) + '"><span class="n"><b>' + esc(t) + '</b><small>ещё не летал</small></span><em>-</em></button>';
-    const r = C.best[t] / x.best, last = x.runs[x.runs.length - 1], pl = C.place(k, t), tot = C.total(t), first = x.runs[0];
-    const gain = x.runs.length > 1 ? first.sec - x.best : 0;
-    return '<button type="button" class="uc-pr ' + (UC.cmp ? heat(r) : 'h0') + '" data-p="' + esc(UC.pilot) + '" data-t="' + esc(t) + '" data-e="1" style="--i:' + Math.min(i, 14) + '"><span class="n"><b>' + esc(t) + '</b><small>заездов ' + x.runs.length + (last.sec !== x.best ? ' · последний ' + fmt(last.sec) : '') + (gain > 0.004 ? ' · с первого стало быстрее на ' + gain.toFixed(2) : '') + '</small>' +
-      (UC.cmp ? '<span class="uc-gb"><i style="width:' + (100 * r).toFixed(0) + '%"></i></span>' : '') + '</span>' + spark(x.runs) + '<em>' + fmt(x.best) + '</em>' + (UC.cmp ? '<u>' + pl + '-е из ' + tot + (pl > 1 ? '<br>' + dd(x.best - C.best[t]) + ' с' : '<br>лучшее') + '</u>' : '') + '</button>';
-  }).join('') + '</div></div>';
+  h += pilotList(C, k, c) + '</div>';
   return h;
 }
 let DRAWTOK = 0, FIRST = 1;
@@ -263,10 +310,14 @@ function mainDraw2(anim) {
   if (typeof source !== 'undefined' && source === 'sample' && !laps().length) { b0.innerHTML = none('Загружаю данные…', 'Если долго - проверьте интернет.'); return; }
   b0.innerHTML = '<div class="uc-in' + (anim ? ' an' : '') + '">' + h + '</div>';
   m.scrollTop = anim ? 0 : top;
-  FRESH = anim ? 1 : 0; treeStart();
+  FRESH = anim ? 1 : 0; treeStart(); dvStart();
   b0.onclick = e => {
+    const tr = e.target.closest('tr.pb-row'); if (tr) { openSheet(tr.dataset.p, tr.dataset.t); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('uc-nm') || b.classList.contains('uc-card')) { UC.back = UC.view; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
+    if (b.dataset.pv) { UC.pv = b.dataset.pv; try { localStorage.setItem('vzlet_ucpv', UC.pv); } catch (e) {} mainDraw(true); return; }
+    if (b.classList.contains('pa-fold')) { UC.foldOpen = UC.foldOpen ? 0 : 1; b.setAttribute('aria-expanded', String(!!UC.foldOpen)); b.parentNode.classList.toggle('open', !!UC.foldOpen); return; }
+    if (b.classList.contains('pb-gt')) { const tb = b.closest('tbody'), id = tb.dataset.g; UC.shutB[id] = UC.shutB[id] ? 0 : 1; tb.classList.toggle('shut', !!UC.shutB[id]); b.setAttribute('aria-expanded', String(!UC.shutB[id])); return; }
     if (b.classList.contains('th')) { colToggle(b); return; }
     if (b.classList.contains('tw')) { subToggle(b); return; }
     if (b.classList.contains('rl-all')) { UC.back = 'roll'; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
