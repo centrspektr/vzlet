@@ -353,3 +353,91 @@ html.uc body{background:#0F0F0E}
 @media(prefers-reduced-motion:reduce){.uc-pr,.uc-card,.uc-tr,.rl-p{animation:none!important}}
 #ucScreen input.uc-q{background:transparent!important;border:0!important;border-bottom:1px solid var(--ln)!important;border-radius:0!important}
 .uc-leg span{background-color:transparent}
+
+/* ===== РАСКАТКА по образцу: линия с косой, ствол, ветки (виды "Ученики" и "Трассы") ===== */
+.tre{position:relative;padding:0 0 0 30px;--ease:cubic-bezier(.22,1,.36,1);--draw:cubic-bezier(.45,0,.2,1);--acc:#E9E3D8}
+.tr-rule{display:block;position:relative;overflow:hidden;height:1px;margin-left:-30px;background:linear-gradient(270deg,var(--acc),rgba(233,227,216,.18));transform:scaleX(0);transform-origin:100% 50%}
+.tre.go .tr-rule{transform:none;transition:transform .9s var(--ease) .05s}
+.tr-rule::after{content:"";position:absolute;top:-1px;bottom:-1px;width:90px;left:-90px;background:linear-gradient(90deg,transparent,rgba(255,250,235,.9),transparent);opacity:0}
+.tre.go:not(.inst) .tr-rule::after{animation:trGl 16s ease-in-out 1.6s infinite}
+@keyframes trGl{0%{opacity:0;left:100%}1.5%{opacity:.5}10%{opacity:.5}11.5%{opacity:0;left:-90px}100%{opacity:0;left:-90px}}
+/* общий ствол слева */
+.tre::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:var(--acc);opacity:.7;transform:scaleY(0);transform-origin:50% 0}
+.tre.go::before{transform:none;transition:transform 1.2s var(--draw) .5s}
+.tc{position:relative;margin-top:clamp(14px,2.4vh,26px);opacity:0;transform:translate3d(0,14px,0)}
+.tre.go .tc{opacity:1;transform:none;transition:opacity .9s var(--ease) calc(.7s + var(--kk)*.07s),transform .9s var(--ease) calc(.7s + var(--kk)*.07s)}
+.tre.inst *,.tre.inst *::before,.tre.inst *::after{transition:none!important}
+/* заголовок: косая от ствола в подчёркивание */
+.th{all:unset;box-sizing:border-box;position:relative;display:grid;grid-template-columns:1fr auto;grid-template-areas:"t p" "m p";column-gap:16px;align-items:center;width:100%;min-height:62px;padding:8px 0 10px;cursor:pointer;border-bottom:1px solid var(--ln);-webkit-tap-highlight-color:transparent}
+.th .t{grid-area:t;font:400 clamp(20px,2.4vw,26px)/1.2 "Playfair Display",Georgia,serif;color:var(--dim);transition:color .5s var(--ease)}
+.th .m{grid-area:m;font:500 10.5px/1.4 Jost,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
+.th .pl{grid-area:p;position:relative;width:22px;height:22px}
+.th .pl::before,.th .pl::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:1px;background:var(--ink);transition:transform .6s var(--ease)}
+.th .pl::after{transform:rotate(90deg)}
+.tc.open .th .pl::after{transform:rotate(0)}
+.th::before{content:"";position:absolute;left:-30px;bottom:16px;width:35px;height:1px;background:var(--acc);opacity:.8;transform:rotate(31deg) scaleX(0);transform-origin:0 50%}
+.tre.go .th::before{transform:rotate(31deg);transition:transform .45s var(--ease) calc(.95s + var(--kk)*.07s)}
+.th::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--acc);transform:scaleX(0);transform-origin:left;transition:transform .5s cubic-bezier(.4,0,.6,1) calc(var(--n,4)*.1s + .05s)}
+.tc.open .th::after{transform:scaleX(1);transition:transform .75s var(--draw)}
+.tc.open .th .t,.th:focus-visible .t{color:var(--ink);text-shadow:0 0 18px rgba(255,240,205,.18)}
+.tc.empty .th .t{opacity:.55}
+@media(hover:hover){.th:hover .t{color:var(--ink)}}
+.th:focus-visible{outline:1px solid var(--ln2);outline-offset:2px}
+/* список пунктов: раскрытие без расчёта высоты */
+.tl{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease) calc(var(--n,4)*.1s)}
+.tc.open .tl{grid-template-rows:1fr;transition:grid-template-rows .8s var(--ease)}
+.tl>ul{min-height:0;overflow:hidden;margin:0;padding:0;list-style:none}
+.tl>.tfo,.tl>.uc-full{display:none}
+.tc.open .tl>.tfo,.tc.open .tl>.uc-full{display:flex}
+.tl>ul>li{position:relative;padding-right:26px;list-style:none}
+/* ствол справа и косая ветка к каждому пункту */
+.tl>ul>li::before{content:"";position:absolute;right:0;top:0;bottom:0;width:1px;background:var(--acc);opacity:.75;transform:scaleY(0);transform-origin:50% 0;transition:transform .2s linear calc(var(--rk,0)*.08s)}
+.tl>ul>li::after{content:"";position:absolute;right:0;top:calc(var(--rh,58px) - 10px);width:16px;height:1px;background:var(--acc);opacity:.75;transform:rotate(-35deg) scaleX(0);transform-origin:100% 50%;transition:transform .3s var(--ease) calc(var(--rk,0)*.08s)}
+.tc.open .tl>ul>li::before{transform:none;transition:transform .17s linear calc(.75s + var(--k)*.16s)}
+.tc.open .tl>ul>li::after{transform:rotate(-35deg);transition:transform .5s var(--ease) calc(.8s + var(--k)*.16s)}
+.tw{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:1fr auto auto auto;gap:4px 16px;align-items:center;min-height:58px;padding:8px 0;cursor:pointer;-webkit-tap-highlight-color:transparent;opacity:0;transform:translate3d(28px,0,0);transition:opacity .4s var(--ease) calc(var(--rk,0)*.08s),transform .55s var(--ease) calc(var(--rk,0)*.08s),background .4s}
+.tc.open .tl>ul>li>.tw{opacity:1;transform:none;transition:opacity .7s var(--ease) calc(.9s + var(--k)*.16s),transform .9s var(--ease) calc(.9s + var(--k)*.16s),background .4s}
+.tw .t b{display:block;font:400 16px/1.3 Jost,sans-serif;transition:transform 1s var(--draw) .35s,opacity 1s ease .35s;transform-origin:0 60%}
+.tw .t small{display:block;font-size:12px;color:var(--faint)}
+.tw em{font:400 clamp(19px,2.2vw,24px)/1 "Playfair Display",Georgia,serif;font-style:normal;font-variant-numeric:tabular-nums}
+.tw u{text-decoration:none;font-size:11px;letter-spacing:.04em;color:var(--faint);text-align:right;line-height:1.3;min-width:56px}
+.tw .uc-sp{width:70px}
+.tw.h5 em{color:var(--br)}
+li.sopen>.tw .t b{transform:scale(1.12);opacity:.85;transition:transform 1.1s var(--draw),opacity 1.1s ease}
+@media(hover:hover){.tw:hover{background:rgba(255,255,255,.03)}}
+.tw:focus-visible{outline:1px solid var(--ln2)}
+/* линия под пунктом: справа налево при раскрытии */
+.thl{display:block;position:relative;height:1px;background:var(--ln)}
+.thl::after{content:"";position:absolute;inset:0;background:var(--acc);opacity:.75;transform:scaleX(0);transform-origin:100% 50%;transition:transform .7s var(--draw) .5s}
+li.sopen>.thl::after{transform:none;transition:transform .7s var(--draw)}
+/* вложенные заезды: слева */
+.tsb{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease) calc(var(--n,4)*.04s)}
+li.sopen>.tsb{grid-template-rows:1fr;transition:grid-template-rows .8s var(--ease) .5s}
+.tsb>ul{min-height:0;overflow:hidden;margin:0;padding:0 0 0 24px;list-style:none}
+.tsb li{position:relative;list-style:none}
+.tsb li::before{content:"";position:absolute;left:-24px;top:0;bottom:0;width:1px;background:var(--acc);opacity:.7;transform:scaleY(0);transform-origin:50% 0;transition:transform .2s linear calc(var(--rk,0)*.07s)}
+.tsb li::after{content:"";position:absolute;left:-24px;top:calc(var(--rh,48px) - 10px);width:16px;height:1px;background:var(--acc);opacity:.7;transform:rotate(35deg) scaleX(0);transform-origin:0 50%;transition:transform .3s var(--ease) calc(var(--rk,0)*.07s)}
+li.sopen .tsb li::before{transform:none;transition:transform .17s linear calc(1.2s + var(--k)*.12s)}
+li.sopen .tsb li::after{transform:rotate(35deg);transition:transform .5s var(--ease) calc(1.25s + var(--k)*.12s)}
+.lp,.tsb .uc-plus{opacity:0;transform:translate3d(-28px,0,0);transition:opacity .4s var(--ease) calc(var(--rk,0)*.07s),transform .55s var(--ease) calc(var(--rk,0)*.07s)}
+li.sopen .lp,li.sopen .tsb .uc-plus{opacity:1;transform:none;transition:opacity .7s var(--ease) calc(1.3s + var(--k)*.12s),transform .9s var(--ease) calc(1.3s + var(--k)*.12s)}
+.lp{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:1fr auto auto auto;gap:12px;align-items:center;min-height:48px;padding:6px 0;cursor:pointer;border-bottom:1px solid var(--ln);opacity:0;transform:translate3d(-28px,0,0);transition:opacity .4s var(--ease) calc(var(--rk,0)*.07s),transform .55s var(--ease) calc(var(--rk,0)*.07s)}
+li.sopen .lp{opacity:1;transform:none;transition:opacity .7s var(--ease) calc(1.3s + var(--k)*.12s),transform .9s var(--ease) calc(1.3s + var(--k)*.12s)}
+.lp .d{font-size:13px;color:var(--faint)}
+.lp b{font:400 18px "Playfair Display",Georgia,serif;font-variant-numeric:tabular-nums}
+.lp small{font-size:12px;color:var(--faint)}
+.lp i{font:500 10px/1 Jost,sans-serif;font-style:normal;letter-spacing:.18em;text-transform:uppercase;color:var(--br);min-width:52px;text-align:right}
+@media(hover:hover){.lp:hover b{color:var(--br)}}
+.lp:focus-visible{outline:1px solid var(--ln2)}
+.tsb li.ac{padding:2px 0 8px}
+.tsb .uc-plus{min-height:44px}
+.tfo{display:none;gap:clamp(16px,3vw,32px);flex-wrap:wrap;padding:8px 26px 14px 0}
+.tl>.uc-full{margin:6px 0;color:var(--faint);font-size:12px}
+.tl li.no p{margin:0;padding:12px 0;color:var(--faint);font-size:14px}
+.tl li.no::before,.tl li.no::after{display:none}
+@media(max-width:640px){
+  .tw{grid-template-columns:1fr auto;}.tw .uc-sp{display:none}.tw u{grid-column:2;grid-row:2}.tw em{grid-row:1}
+  .lp{grid-template-columns:1fr auto auto}.lp small{display:none}
+}
+@media(prefers-reduced-motion:reduce){.tr-rule::after{animation:none!important}}
+@media(max-width:640px){.tw .t{grid-column:1;grid-row:1 / span 2}.tw em{grid-column:2;grid-row:1}.tw u{grid-column:2;grid-row:2}.tw:focus,.tw:active{background:none}}

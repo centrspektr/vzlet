@@ -142,40 +142,82 @@ function viewCards() {
       '<div class="uc-cm2">' + (p.runs ? 'Лучшее: ' + esc(bt) + ' - <b>' + fmt(c[bt].best) + '</b>' : 'Пока не летал на этом классе') + '</div></button>';
   }).join('') + '</div>';
 }
+/* ---------- раскатка по образцу "меню одной линией с косой" ----------
+   Колонка (ученик или трасса) -> пункты выкатываются справа по стволу с косыми ветками ->
+   пункт раскрывается, заезды выкатываются слева. Закрытие - тот же путь назад.
+   Высоты для косых меряются скриптом (treeGeo). Только transform/opacity и grid-template-rows. */
+const lapHtml = (l, p, t, best) => '<button type="button" class="lp" data-p="' + esc(p) + '" data-t="' + esc(t) + '" data-e="1"><span class="d">' + esc(l.date || '') + '</span><b>' + fmt(l.sec) + '</b><small>' + (l.crash ? 'аварий ' + l.crash : 'без аварий') + '</small>' + (l.sec === best ? '<i>лучшее</i>' : '<i></i>') + '</button>';
+function treeItem(it, j, n) {
+  const laps = it.runs.slice().reverse();
+  return '<li class="hs' + (UC['oT' + it.id] === it.key ? ' sopen' : '') + '" data-key="' + esc(it.key) + '" style="--k:' + j + ';--rk:' + (n - j - 1) + '"><button type="button" class="tw ' + it.cls + '" aria-expanded="false"><span class="t"><b>' + it.title + '</b><small>' + it.sub + '</small></span>' + (it.spark || '') + '<em>' + it.val + '</em><u>' + (it.cmp || '') + '</u></button><i class="thl"></i>' +
+    '<div class="tsb"><ul>' + laps.map((l, q) => '<li style="--k:' + q + ';--rk:' + (laps.length - q) + '">' + lapHtml(l, it.p, it.t, it.best) + '</li>').join('') +
+    (canWrite() ? '<li class="ac" style="--k:' + laps.length + ';--rk:0"><button type="button" class="uc-plus u" data-p="' + esc(it.p) + '" data-t="' + esc(it.t) + '">Вписать время</button></li>' : '') + '</ul></div></li>';
+}
+function treeHtml(id, cols) {
+  const open = UC['o' + id];
+  return '<div class="tre" id="tr" data-id="' + id + '"><i class="tr-rule"></i>' + cols.map((c, i) => {
+    const n = c.items.length + 1, on = open === c.key;
+    return '<div class="tc' + (on ? ' open' : '') + (c.empty ? ' empty' : '') + '" data-key="' + esc(c.key) + '" style="--k:' + i + ';--kk:' + Math.min(i, 14) + ';--n:' + n + '"><button type="button" class="th" aria-expanded="' + on + '"><span class="t">' + c.title + '</span><span class="m">' + c.meta + '</span><span class="pl" aria-hidden="true"></span></button>' +
+      '<div class="tl"><ul>' + (c.items.length ? c.items.map((it, j) => treeItem(Object.assign({ id: id }, it), j, c.items.length)).join('') : '<li class="no"><p>' + (c.none || 'Пока нет заездов.') + '</p></li>') + '</ul>' + (c.foot || '') + '</div></div>';
+  }).join('') + '</div>';
+}
+function treeGeo() {
+  const tr = g('tr'); if (!tr) return;
+  tr.querySelectorAll('.tc').forEach(c => { const h = c.querySelector('.th').offsetHeight; if (h) c.style.setProperty('--chh', h + 'px'); });
+  tr.querySelectorAll('li.hs').forEach(li => { const h = li.querySelector('.tw').offsetHeight; if (h) li.style.setProperty('--rh', h + 'px'); });
+  tr.querySelectorAll('.tsb li').forEach(li => { const b = li.querySelector('button'); const h = b && b.offsetHeight; if (h) li.style.setProperty('--rh', h + 'px'); });
+}
+let TW = 0;
+window.addEventListener('resize', () => { if (innerWidth !== TW) { TW = innerWidth; treeGeo(); } });
+function treeStart() {
+  const tr = g('tr'); if (!tr) return; TW = innerWidth;
+  treeGeo(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(treeGeo);
+  if (RM() || !FRESH) { tr.classList.add('inst', 'go'); return; }
+  requestAnimationFrame(() => requestAnimationFrame(() => tr.classList.add('go')));
+}
+let FRESH = 1;
+function setCol(c, on) { c.classList.toggle('open', on); c.querySelector('.th').setAttribute('aria-expanded', String(on)); }
+function colToggle(b) {
+  const tr = g('tr'), col = b.closest('.tc'), id = tr.dataset.id, was = col.classList.contains('open');
+  if (was) { setCol(col, false); UC['o' + id] = ''; return; }
+  UC['o' + id] = col.dataset.key;
+  const old = tr.querySelector('.tc.open');
+  const go = () => { setCol(col, true); setTimeout(() => { try { const m = g('ucMain'), r = col.getBoundingClientRect(), mr = m.getBoundingClientRect(); if (r.top < mr.top + 4) m.scrollTo({ top: m.scrollTop + r.top - mr.top - 8, behavior: RM() ? 'auto' : 'smooth' }); } catch (e) {} }, 80); };
+  if (!old || RM()) { if (old) setCol(old, false); go(); return; }
+  setCol(old, false);
+  const n = +old.style.getPropertyValue('--n') || 4;
+  clearTimeout(colToggle._t); colToggle._t = setTimeout(go, n * 100 + 620);
+}
+function subToggle(b) {
+  const li = b.closest('li.hs'), tr = g('tr'), id = tr.dataset.id, was = li.classList.contains('sopen');
+  li.parentNode.querySelectorAll(':scope>li.sopen').forEach(x => { x.classList.remove('sopen'); x.querySelector('.tw').setAttribute('aria-expanded', 'false'); });
+  UC['oT' + id] = '';
+  if (!was) { li.classList.add('sopen'); b.setAttribute('aria-expanded', 'true'); UC['oT' + id] = li.dataset.key; }
+}
+const cmpTxt = (C, k, t, x) => { const pl = C.place(k, t), tot = C.total(t); return pl > 1 ? pl + '-е из ' + tot + '<br>' + dd(x.best - C.best[t]) + ' с' : 'лучшее<br>из ' + tot; };
 function viewTracks() {
   const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', '');
   const T = C.TS.slice().sort((a, b) => (C.nRuns[b] ? 1 : 0) - (C.nRuns[a] ? 1 : 0));
-  return summary() + legend() + '<div class="uc-trs">' + T.map((t, ti) => {
+  return summary() + legend() + '<div class="rl-hint">Нажмите на трассу - раскатаются ученики, которые её прошли. Нажмите на ученика - его заезды и правка времени.</div>' + treeHtml('B', T.map(t => {
     const rows = Object.keys(C.cell).filter(k => C.cell[k][t]).map(k => ({ k, c: C.cell[k][t], name: C.cell[k][t].runs[0].pilot })).sort((a, b) => a.c.best - b.c.best), top = C.best[t];
-    return '<div class="uc-tr" style="--i:' + Math.min(ti, 10) + '"><div class="uc-trh"><h3>' + esc(t) + '</h3><span>' + (rows.length ? rows.length + ' ' + plural(rows.length, 'ученик', 'ученика', 'учеников') + ' · заездов ' + C.nRuns[t] : 'пока никто не летал') + '</span>' + (canWrite() ? '<button type="button" class="uc-plus" data-t="' + esc(t) + '">+ время</button>' : '') + '</div>' +
-      (trkFull(t) ? '<p class="uc-full">' + esc(trkFull(t)) + '</p>' : '') +
-      rows.map((r, i) => { const rt = top / r.c.best; return '<button type="button" class="uc-r ' + (UC.cmp ? heat(rt) : 'h0') + '" data-p="' + esc(r.name) + '" data-t="' + esc(t) + '" data-e="1" style="--w:' + (UC.cmp ? (100 * rt).toFixed(0) : 100) + '%"><i>' + (UC.cmp ? i + 1 : '') + '</i><span class="n"><b>' + nm(r.name) + '</b><small>' + (r.c.runs.length > 1 ? 'заездов ' + r.c.runs.length : 'один заезд') + '</small></span><em>' + fmt(r.c.best) + '</em><u>' + (UC.cmp ? (i ? dd(r.c.best - top) : 'лидер') : '') + '</u></button>'; }).join('') + '</div>';
-  }).join('') + '</div>';
+    return { key: t, title: esc(t), empty: !rows.length, none: 'Пока никто не летал на этой трассе.',
+      meta: rows.length ? rows.length + ' ' + plural(rows.length, 'ученик', 'ученика', 'учеников') + ' · заездов ' + C.nRuns[t] : 'пока никто не летал',
+      foot: (trkFull(t) ? '<p class="uc-full">' + esc(trkFull(t)) + '</p>' : '') + (canWrite() ? '<div class="tfo"><button type="button" class="uc-plus u" data-t="' + esc(t) + '">Вписать время</button></div>' : ''),
+      items: rows.map((r, i) => ({ key: r.k, p: r.name, t: t, runs: r.c.runs, best: r.c.best, cls: UC.cmp ? heat(top / r.c.best) : 'h0', title: nm(r.name), sub: r.c.runs.length > 1 ? 'заездов ' + r.c.runs.length : 'один заезд', val: fmt(r.c.best), spark: spark(r.c.runs), cmp: UC.cmp ? (i ? dd(r.c.best - top) + ' с' : 'лидер') : '' })) };
+  }));
 }
-/* ---------- вид "Ученики": раскатка ---------- */
 function viewRoll() {
   const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', 'Тренер добавит трассы на сайте.');
   if (!C.P.length) return none('Ученики не найдены', '');
-  if (UC.open && !C.P.some(p => p.k === UC.open)) UC.open = '';
-  return summary() + legend() + '<div class="rl-hint">Нажмите на ученика - раскатаются трассы, которые он прошёл. Нажмите на трассу - заезды, правка времени.</div><div class="rl" id="rl">' + C.P.map((p, i) => {
-    const c = C.cell[p.k] || {}, mine = C.TS.filter(t => c[t]).sort((a, b) => c[a].best - c[b].best), on = UC.open === p.k, n = mine.length;
-    const rows = mine.map((t, j) => {
-      const x = c[t], r = C.best[t] / x.best, pl = C.place(p.k, t), tot = C.total(t), last = x.runs[x.runs.length - 1];
-      return '<button type="button" class="rl-t ' + (UC.cmp ? heat(r) : 'h0') + '" data-p="' + esc(p.name) + '" data-t="' + esc(t) + '" data-e="1" style="--k:' + j + '"><span class="n"><b>' + esc(t) + '</b><small>заездов ' + x.runs.length + (last.sec !== x.best ? ' · последний ' + fmt(last.sec) : '') + (x.runs[0].sec - x.best > 0.004 ? ' · лучше на ' + (x.runs[0].sec - x.best).toFixed(2) + ' с' : '') + '</small></span><em>' + fmt(x.best) + '</em>' + (UC.cmp ? '<u>' + (pl > 1 ? pl + '-е из ' + tot + '<br>' + dd(x.best - C.best[t]) + ' с' : 'лучшее<br>из ' + tot) + '</u>' : '') + '</button>';
-    }).join('');
-    const foot = '<div class="rl-f" style="--k:' + n + '">' + '<button type="button" class="rl-all u" data-p="' + esc(p.name) + '">Все трассы ученика</button>' + (canWrite() ? '<button type="button" class="uc-plus u" data-p="' + esc(p.name) + '">Вписать время</button>' : '') + '</div>';
-    return '<div class="rl-p' + (on ? ' on' : '') + (p.runs ? '' : ' empty') + '" data-k="' + esc(p.k) + '" style="--i:' + Math.min(i, 14) + ';--n:' + (n + 1) + '"><button type="button" class="rl-h" aria-expanded="' + on + '"><span class="rl-nm">' + nm(p.name) + '</span><span class="rl-m">' + (p.runs ? p.done + ' из ' + C.TS.length + ' трасс · заездов ' + p.runs : 'пока не летал') + '</span><span class="rl-pl" aria-hidden="true"></span></button>' +
-      '<div class="rl-b"><div class="rl-in">' + (n ? rows : '<p class="rl-none">На этом классе дрона трасс ещё нет.</p>') + foot + '</div></div></div>';
-  }).join('') + '</div>';
-}
-function rollToggle(b) {
-  const box = b.closest('.rl-p'), k = box.dataset.k, was = box.classList.contains('on');
-  document.querySelectorAll('#rl .rl-p.on').forEach(el => { el.classList.remove('on'); el.querySelector('.rl-h').setAttribute('aria-expanded', 'false'); });
-  UC.open = '';
-  if (!was) {
-    box.classList.add('on'); b.setAttribute('aria-expanded', 'true'); UC.open = k;
-    setTimeout(() => { try { const m = g('ucMain'), r = box.getBoundingClientRect(), mr = m.getBoundingClientRect(); if (r.top < mr.top) m.scrollTo({ top: m.scrollTop + r.top - mr.top - 8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } catch (e) {} }, 60);
-  }
+  return summary() + legend() + '<div class="rl-hint">Нажмите на ученика - раскатаются трассы, которые он прошёл. Нажмите на трассу - её заезды и правка времени.</div>' + treeHtml('A', C.P.map(p => {
+    const c = C.cell[p.k] || {}, mine = C.TS.filter(t => c[t]).sort((a, b) => c[a].best - c[b].best);
+    return { key: p.k, title: nm(p.name), empty: !p.runs, none: 'На этом классе дрона трасс ещё нет.',
+      meta: p.runs ? p.done + ' из ' + C.TS.length + ' трасс · заездов ' + p.runs : 'пока не летал',
+      foot: '<div class="tfo"><button type="button" class="rl-all u" data-p="' + esc(p.name) + '">Все трассы ученика</button>' + (canWrite() ? '<button type="button" class="uc-plus u" data-p="' + esc(p.name) + '">Вписать время</button>' : '') + '</div>',
+      items: mine.map(t => { const x = c[t], last = x.runs[x.runs.length - 1], gain = x.runs[0].sec - x.best;
+        return { key: t, p: p.name, t: t, runs: x.runs, best: x.best, cls: UC.cmp ? heat(C.best[t] / x.best) : 'h0', title: esc(t), val: fmt(x.best), spark: spark(x.runs), cmp: UC.cmp ? cmpTxt(C, p.k, t, x) : '',
+          sub: 'заездов ' + x.runs.length + (last.sec !== x.best ? ' · последний ' + fmt(last.sec) : '') + (gain > 0.004 ? ' · лучше на ' + gain.toFixed(2) + ' с' : '') }; }) };
+  }));
 }
 function spark(runs) {
   if (runs.length < 2) return '';
@@ -221,10 +263,12 @@ function mainDraw2(anim) {
   if (typeof source !== 'undefined' && source === 'sample' && !laps().length) { b0.innerHTML = none('Загружаю данные…', 'Если долго - проверьте интернет.'); return; }
   b0.innerHTML = '<div class="uc-in' + (anim ? ' an' : '') + '">' + h + '</div>';
   m.scrollTop = anim ? 0 : top;
+  FRESH = anim ? 1 : 0; treeStart();
   b0.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('uc-nm') || b.classList.contains('uc-card')) { UC.back = UC.view; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
-    if (b.classList.contains('rl-h')) { rollToggle(b); return; }
+    if (b.classList.contains('th')) { colToggle(b); return; }
+    if (b.classList.contains('tw')) { subToggle(b); return; }
     if (b.classList.contains('rl-all')) { UC.back = 'roll'; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
     if (b.dataset.n) { UC.pilot = b.dataset.n; mainDraw(true); return; }
     if (b.classList.contains('uc-plus')) { openSheet(b.dataset.p || (UC.view === 'pilot' ? UC.pilot : ''), b.dataset.t || ''); return; }
