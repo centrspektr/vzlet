@@ -22,7 +22,7 @@ if (!ON) return;
 
 /* ---------- состояние ---------- */
 const LSK = 'vzlet_uc2';
-const VIEWS = [['roll', 'Ученики'], ['table', 'Таблица'], ['cards', 'Карточки'], ['tracks', 'Трассы'], ['pilot', 'Ученик']];
+const VIEWS = [['roll', 'Ученики'], ['table', 'Таблица'], ['cards', 'Карточки'], ['tracks', 'Трассы'], ['pilot', 'Ученик'], ['magnit', 'Магнит']];
 const SORTS = [['name', 'По имени'], ['done', 'По пройденным'], ['recent', 'По свежести']];
 const UC = { sim: '', d: '', view: 'pilot', cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
 try { const sv = JSON.parse(localStorage.getItem(LSK) || '{}'); ['sim', 'd', 'view', 'cmp', 'sort'].forEach(k => { if (sv[k] !== undefined) UC[k] = sv[k]; }); } catch (e) {}
@@ -247,6 +247,10 @@ function viewPilot() {
 }
 let DRAWTOK = 0, FIRST = 1;
 const RM = () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } };
+function viewMagnit() {
+  setTimeout(() => { const h = g('mgHost'); if (h && window.MAGNIT) window.MAGNIT.mount(h, { C: CALC, UC, pnm, esc, nm, fmt, none, heat, onPick: n => { UC.pilot = n; } }); }, 0);
+  return '<div id="mgHost" class="mg-host"></div>';
+}
 function mainDraw(anim) {
   const old = g('ucBody').firstElementChild;
   if (anim && !FIRST && old && !RM()) { /* обратная сборка: старое уезжает, потом выкатывается новое */
@@ -259,7 +263,7 @@ function mainDraw2(anim) {
   const m = g('ucMain'), b0 = g('ucBody'), top = m.scrollTop;
   FIRST = 0;
   calc();
-  const h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
+  const h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot, magnit: viewMagnit }[UC.view] || viewTable)();
   if (typeof source !== 'undefined' && source === 'sample' && !laps().length) { b0.innerHTML = none('Загружаю данные…', 'Если долго - проверьте интернет.'); return; }
   b0.innerHTML = '<div class="uc-in' + (anim ? ' an' : '') + '">' + h + '</div>';
   m.scrollTop = anim ? 0 : top;
