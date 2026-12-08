@@ -1,0 +1,339 @@
+/* Взлёт: страница "Ученики и трассы" (адрес ...?ucheniki=1).
+   Отдельная страница на тех же данных рейтинга: кто что летал, сколько раз, какое лучшее время.
+   Четыре вида: Таблица, Карточки, Трассы, Ученик. Сравнение с другими включается и выключается.
+   Время вносится и правится прямо здесь (по PIN; педагог и помощник - только на своей площадке).
+   Очков нет: только время на трассе и классе дрона. Файл свой, внешних подключений нет. */
+(function () {
+'use strict';
+const ON = /[?&]ucheniki(=|&|$)/.test(location.search) || location.hash === '#ucheniki';
+const g = id => document.getElementById(id);
+const pageUrl = on => { const u = selUrl(); u.hash = ''; u.searchParams.delete('rating'); if (on) u.searchParams.set('ucheniki', '1'); else u.searchParams.delete('ucheniki'); return u.toString(); };
+
+/* ---------- ссылки на основном сайте ---------- */
+function addLinks() {
+  const mn = g('mnMenuList');
+  if (mn && !g('ucLink')) mn.insertAdjacentHTML('afterend', '<a class="mn-row" id="ucLink" href="' + pageUrl(1) + '">Ученики и трассы</a>');
+  const box = g('sr');
+  if (box && !box.querySelector('.uc-open')) box.insertAdjacentHTML('afterbegin', '<a class="uc-open" href="' + pageUrl(1) + '">Ученики и трассы<small>кто что летал, лучшее время, вписать и поправить время</small></a>');
+}
+addLinks();
+(function () { const pod = g('plPod'); if (!pod || !window.MutationObserver) return; let busy = 0; new MutationObserver(() => { if (busy) return; busy = 1; try { addLinks(); } catch (e) {} busy = 0; }).observe(pod, { childList: true, subtree: true }); })();
+if (!ON) return;
+
+/* ---------- состояние ---------- */
+const LSK = 'vzlet_uc2';
+const VIEWS = [['roll', 'Ученики'], ['table', 'Таблица'], ['cards', 'Карточки'], ['tracks', 'Трассы'], ['pilot', 'Ученик']];
+const SORTS = [['name', 'По имени'], ['done', 'По пройденным'], ['recent', 'По свежести']];
+const UC = { sim: '', d: '', view: 'roll', cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
+try { const sv = JSON.parse(localStorage.getItem(LSK) || '{}'); ['sim', 'd', 'view', 'cmp', 'sort'].forEach(k => { if (sv[k] !== undefined) UC[k] = sv[k]; }); } catch (e) {}
+if (!UC.sim) UC.sim = (window.SRX && window.SRX.SR.sim) || '';
+if (!UC.d) UC.d = (window.SRX && window.SRX.SR.d) || '';
+const save = () => { try { localStorage.setItem(LSK, JSON.stringify({ sim: UC.sim, d: UC.d, view: UC.view, cmp: UC.cmp, sort: UC.sort })); } catch (e) {} };
+const E = { open: 0, pilot: '', track: '', crash: 0, msg: '', busy: 0 };
+let CALC = null;
+
+const sims = () => window.SRX.srSims();
+const tracksOf = s => window.SRX.srTracks(s);
+const canWrite = () => !!ROLE;
+const isToday = l => dkey(l.date) === dkey(todayStr());
+function fmt(sec) { sec = Math.round(sec * 100 + 1e-6) / 100; const m = Math.floor(sec / 60), r = sec - m * 60; return m ? m + ':' + r.toFixed(2).padStart(5, '0') : r.toFixed(2); }
+const dd = n => (n > 0 ? '+' : '') + n.toFixed(2);
+const nm = n => esc(pnm(n));
+function none(t, s) { return '<div class="uc-none"><b>' + t + '</b><span>' + (s || '') + '</span></div>'; }
+function heat(r) { return r >= 0.999 ? 'h5' : r >= 0.94 ? 'h4' : r >= 0.88 ? 'h3' : r >= 0.8 ? 'h2' : 'h1'; }
+const when = l => parseDate(l.date) || 0;
+
+/* ---------- расчёт: один раз на перерисовку ---------- */
+function calc() {
+  const S = sims(); if (!S.includes(UC.sim)) UC.sim = S[0];
+  if (!DTYPES.includes(UC.d)) UC.d = DTYPES[0];
+  const TS = tracksOf(UC.sim);
+  const L = laps().filter(l => l.drone === UC.d && simOf(l.track) === UC.sim);
+  const cell = {}, best = {}, nRuns = {};
+  L.forEach(l => {
+    const k = normName(l.pilot), c = (cell[k] = cell[k] || {}), x = (c[l.track] = c[l.track] || { runs: [], best: Infinity });
+    x.runs.push(l); if (l.sec < x.best) x.best = l.sec;
+    if (!(l.track in best) || l.sec < best[l.track]) best[l.track] = l.sec;
+    nRuns[l.track] = (nRuns[l.track] || 0) + 1;
+  });
+  Object.keys(cell).forEach(k => Object.keys(cell[k]).forEach(t => cell[k][t].runs.sort((a, b) => when(a) - when(b) || a._i - b._i)));
+  const place = (k, t) => { const me = cell[k] && cell[k][t]; if (!me) return 0; let n = 1; Object.keys(cell).forEach(o => { if (o !== k && cell[o][t] && cell[o][t].best < me.best) n++; }); return n; };
+  const total = t => Object.keys(cell).filter(k => cell[k][t]).length;
+  const q = normName(UC.q);
+  let P = allPilots().map(p => ({ name: p['Пилот'], k: normName(p['Пилот']) })).filter(p => p.k && (!q || p.k.includes(q)));
+  P.forEach(p => {
+    const c = cell[p.k] || {}; p.done = TS.filter(t => c[t]).length; p.runs = TS.reduce((a, t) => a + (c[t] ? c[t].runs.length : 0), 0);
+    p.last = Math.max(0, ...TS.filter(t => c[t]).map(t => when(c[t].runs[c[t].runs.length - 1]))); p.gold = TS.filter(t => c[t] && c[t].best === best[t]).length;
+  });
+  const ru = (a, b) => String(a.name).localeCompare(String(b.name), 'ru');
+  if (UC.sort === 'done') P.sort((a, b) => b.done - a.done || ru(a, b)); else if (UC.sort === 'recent') P.sort((a, b) => b.last - a.last || ru(a, b)); else P.sort(ru);
+  CALC = { TS, L, cell, best, nRuns, place, total, P };
+  return CALC;
+}
+const cellOf = (k, t) => (CALC.cell[k] && CALC.cell[k][t]) || null;
+
+/* ---------- каркас ---------- */
+const root = document.createElement('div'); root.id = 'ucScreen'; root.setAttribute('role', 'main');
+root.innerHTML = '<div class="uc-top" id="ucTop"></div><div class="uc-ctl" id="ucCtl"></div><div class="uc-main" id="ucMain"><div class="uc-opt" id="ucOpt"></div><div id="ucBody"></div></div><div class="uc-sheet" id="ucSheet" hidden></div>';
+document.body.appendChild(root);
+
+const backBtn = () => UC.back ? '<button type="button" class="uc-back" id="ucBack"><span>Назад</span></button>' : '<a class="uc-back" id="ucBack" href="' + pageUrl(0) + '"><span>Назад</span></a>';
+function topDraw() {
+  const vil = VIEW === 'all' ? 'все площадки' : (VIEW === 'irtysh' ? 'с. Иртыш' : seloName(VIEW));
+  const sel = (SELA && SELA.length > 1) ? '<select id="ucVil" aria-label="Площадка">' + SELA.map(s => '<option value="' + esc(s.id) + '"' + (s.id === VIEW ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '<option value="all"' + (VIEW === 'all' ? ' selected' : '') + '>Все площадки</option></select>' : '';
+  const role = ROLE ? '<button type="button" class="uc-b" id="ucPin">Выйти<span class="uc-rl"> · ' + (ROLE === 'admin' ? 'Тренер' : ROLE === 'teacher' ? 'Педагог' : 'Помощник') + '</span></button>' : '<button type="button" class="uc-b" id="ucPin">Войти</button>';
+  g('ucTop').innerHTML = '<div class="uc-ttl"><b>Ученики и трассы</b><small>клуб "Взлёт" · ' + esc(vil) + '</small></div><div class="uc-tools">' + sel + role + '' + backBtn() + '</div>';
+  const v = g('ucVil'); if (v) v.onchange = () => { const u = selUrl(); u.hash = ''; u.searchParams.delete('rating'); u.searchParams.set('selo', v.value); u.searchParams.set('ucheniki', '1'); location.href = u.toString(); };
+  const bk = g('ucBack'); if (bk && bk.tagName === 'BUTTON') bk.onclick = () => { UC.view = UC.back; UC.back = ''; save(); all(true); };
+  g('ucPin').onclick = () => { if (ROLE) logout(); else openLogin(); };
+}
+
+function ctlDraw() {
+  const C = CALC, S = sims();
+  const nD = d => new Set(laps().filter(l => l.drone === d && simOf(l.track) === UC.sim).map(l => normName(l.pilot))).size;
+  g('ucOpt').innerHTML =
+    '<div class="uc-row"><div class="uc-seg" id="ucSim">' + S.map(m => '<button type="button" class="' + (m === UC.sim ? 'on' : '') + '" data-m="' + esc(m) + '">' + esc(simLbl(m)) + '</button>').join('') + '</div>' +
+    '<div class="uc-seg" id="ucDr">' + DTYPES.map(d => '<button type="button" class="' + (d === UC.d ? 'on' : '') + '" data-d="' + esc(d) + '">' + esc(d) + '<small>' + nD(d) + '</small></button>').join('') + '</div></div>' +
+    '<div class="uc-row uc-opts"><input id="ucQ" type="search" class="uc-q" autocomplete="off" placeholder="Найти ученика" value="' + esc(UC.q) + '">' +
+    (UC.view === 'roll' || UC.view === 'table' || UC.view === 'cards' ? '<select id="ucSort" aria-label="Порядок">' + SORTS.map(s => '<option value="' + s[0] + '"' + (s[0] === UC.sort ? ' selected' : '') + '>' + s[1] + '</option>').join('') + '</select>' : '') +
+    '<button type="button" class="uc-sw' + (UC.cmp ? ' on' : '') + '" id="ucCmp" role="switch" aria-checked="' + !!UC.cmp + '" title="Показывать места и отставание от лучших"><i></i>Сравнение с другими</button></div>';
+  g('ucCtl').innerHTML = '<div class="uc-tabs" id="ucTabs" role="tablist">' + VIEWS.map(v => '<button type="button" role="tab" aria-selected="' + (v[0] === UC.view) + '" class="' + (v[0] === UC.view ? 'on' : '') + '" data-v="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>';
+  g('ucSim').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.m === UC.sim) return; UC.sim = b.dataset.m; save(); all(true); };
+  g('ucDr').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.d === UC.d) return; UC.d = b.dataset.d; save(); all(true); };
+  g('ucTabs').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.v === UC.view) return; UC.view = b.dataset.v; UC.back = ''; save(); all(true); };
+  g('ucCmp').onclick = () => { UC.cmp = UC.cmp ? 0 : 1; save(); all(false); };
+  const so = g('ucSort'); if (so) so.onchange = () => { UC.sort = so.value; save(); mainDraw(true); };
+  const qi = g('ucQ'); qi.oninput = () => { UC.q = qi.value; const pos = qi.selectionStart; calc(); mainDraw(false); };
+}
+
+/* ---------- общий верх страницы: сводка ---------- */
+function summary() {
+  const C = CALC, withRuns = C.P.filter(p => p.runs).length, wait = C.P.length - withRuns, tr = C.TS.filter(t => C.nRuns[t]).length;
+  return '<div class="uc-sum"><div><b>' + withRuns + '</b><span>летали</span></div><div><b>' + C.L.length + '</b><span>заездов</span></div><div><b>' + tr + ' из ' + C.TS.length + '</b><span>трасс с заездами</span></div><div class="' + (wait ? 'warn' : '') + '"><b>' + wait + '</b><span>ещё без заездов</span></div></div>';
+}
+const legend = () => UC.cmp ? '<div class="uc-leg"><span class="h5">лучшее на трассе</span><span class="h4">почти</span><span class="h3">близко</span><span class="h2">позади</span><span class="h1">далеко</span></div>' : '';
+
+/* ---------- виды ---------- */
+function viewTable() {
+  const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', 'Тренер добавит трассы на сайте.');
+  if (!C.P.length) return none('Ученики не найдены', '');
+  let h = summary() + legend() + '<div class="uc-hint">Нажмите на время - откроются все заезды ученика на этой трассе, там можно поправить и добавить.</div><div class="uc-tbw"><table class="uc-tb"><thead><tr><th class="s">Ученик</th><th class="n">Пройдено</th>' + C.TS.map(t => '<th title="' + esc(trkFull(t) || t) + '"><span>' + esc(t) + '</span></th>').join('') + '</tr></thead><tbody>';
+  C.P.forEach(p => {
+    h += '<tr><td class="s"><button type="button" class="uc-nm" data-p="' + esc(p.name) + '">' + nm(p.name) + '</button></td><td class="n"><b>' + p.done + '</b>/' + C.TS.length + '</td>';
+    C.TS.forEach(t => {
+      const c = cellOf(p.k, t);
+      if (!c) { h += '<td class="x"><button type="button" class="uc-add" data-p="' + esc(p.name) + '" data-t="' + esc(t) + '" aria-label="Нет времени, вписать">' + (canWrite() ? '+' : '-') + '</button></td>'; return; }
+      const r = C.best[t] / c.best;
+      h += '<td class="' + (UC.cmp ? heat(r) : 'h0') + '"><button type="button" class="uc-cell" data-p="' + esc(p.name) + '" data-t="' + esc(t) + '"><b>' + fmt(c.best) + '</b>' + (UC.cmp ? '<small>' + (r >= 0.999 ? 'лучшее' : dd(c.best - C.best[t])) + '</small>' : '') + (c.runs.length > 1 ? '<i>×' + c.runs.length + '</i>' : '') + '</button></td>';
+    });
+    h += '</tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function viewCards() {
+  const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', '');
+  if (!C.P.length) return none('Ученики не найдены', '');
+  return summary() + legend() + '<div class="uc-cards">' + C.P.map((p, i) => {
+    const pc = C.TS.length ? Math.round(p.done / C.TS.length * 100) : 0, c = C.cell[p.k] || {};
+    const bt = C.TS.filter(t => c[t]).sort((a, b) => c[a].best - c[b].best)[0];
+    return '<button type="button" class="uc-card' + (p.runs ? '' : ' empty') + '" data-p="' + esc(p.name) + '" style="--i:' + Math.min(i, 14) + '"><h3>' + nm(p.name) + '</h3>' +
+      '<div class="uc-pb"><i style="width:' + pc + '%"></i></div><div class="uc-cm"><b>' + p.done + ' из ' + C.TS.length + '</b> трасс · заездов ' + p.runs + (UC.cmp && p.gold ? ' · лучших ' + p.gold : '') + '</div>' +
+      '<div class="uc-dots">' + C.TS.map(t => { const x = c[t]; return '<s class="' + (x ? (UC.cmp ? heat(C.best[t] / x.best) : 'h0 on') : '') + '" title="' + esc(t) + (x ? ': ' + fmt(x.best) : ': не летал') + '"></s>'; }).join('') + '</div>' +
+      '<div class="uc-cm2">' + (p.runs ? 'Лучшее: ' + esc(bt) + ' - <b>' + fmt(c[bt].best) + '</b>' : 'Пока не летал на этом классе') + '</div></button>';
+  }).join('') + '</div>';
+}
+function viewTracks() {
+  const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', '');
+  const T = C.TS.slice().sort((a, b) => (C.nRuns[b] ? 1 : 0) - (C.nRuns[a] ? 1 : 0));
+  return summary() + legend() + '<div class="uc-trs">' + T.map((t, ti) => {
+    const rows = Object.keys(C.cell).filter(k => C.cell[k][t]).map(k => ({ k, c: C.cell[k][t], name: C.cell[k][t].runs[0].pilot })).sort((a, b) => a.c.best - b.c.best), top = C.best[t];
+    return '<div class="uc-tr" style="--i:' + Math.min(ti, 10) + '"><div class="uc-trh"><h3>' + esc(t) + '</h3><span>' + (rows.length ? rows.length + ' ' + plural(rows.length, 'ученик', 'ученика', 'учеников') + ' · заездов ' + C.nRuns[t] : 'пока никто не летал') + '</span>' + (canWrite() ? '<button type="button" class="uc-plus" data-t="' + esc(t) + '">+ время</button>' : '') + '</div>' +
+      (trkFull(t) ? '<p class="uc-full">' + esc(trkFull(t)) + '</p>' : '') +
+      rows.map((r, i) => { const rt = top / r.c.best; return '<button type="button" class="uc-r ' + (UC.cmp ? heat(rt) : 'h0') + '" data-p="' + esc(r.name) + '" data-t="' + esc(t) + '" data-e="1" style="--w:' + (UC.cmp ? (100 * rt).toFixed(0) : 100) + '%"><i>' + (UC.cmp ? i + 1 : '') + '</i><span class="n"><b>' + nm(r.name) + '</b><small>' + (r.c.runs.length > 1 ? 'заездов ' + r.c.runs.length : 'один заезд') + '</small></span><em>' + fmt(r.c.best) + '</em><u>' + (UC.cmp ? (i ? dd(r.c.best - top) : 'лидер') : '') + '</u></button>'; }).join('') + '</div>';
+  }).join('') + '</div>';
+}
+/* ---------- вид "Ученики": раскатка ---------- */
+function viewRoll() {
+  const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', 'Тренер добавит трассы на сайте.');
+  if (!C.P.length) return none('Ученики не найдены', '');
+  if (UC.open && !C.P.some(p => p.k === UC.open)) UC.open = '';
+  return summary() + legend() + '<div class="rl-hint">Нажмите на ученика - раскатаются трассы, которые он прошёл. Нажмите на трассу - заезды, правка времени.</div><div class="rl" id="rl">' + C.P.map((p, i) => {
+    const c = C.cell[p.k] || {}, mine = C.TS.filter(t => c[t]).sort((a, b) => c[a].best - c[b].best), on = UC.open === p.k, n = mine.length;
+    const rows = mine.map((t, j) => {
+      const x = c[t], r = C.best[t] / x.best, pl = C.place(p.k, t), tot = C.total(t), last = x.runs[x.runs.length - 1];
+      return '<button type="button" class="rl-t ' + (UC.cmp ? heat(r) : 'h0') + '" data-p="' + esc(p.name) + '" data-t="' + esc(t) + '" data-e="1" style="--k:' + j + '"><span class="n"><b>' + esc(t) + '</b><small>заездов ' + x.runs.length + (last.sec !== x.best ? ' · последний ' + fmt(last.sec) : '') + (x.runs[0].sec - x.best > 0.004 ? ' · лучше на ' + (x.runs[0].sec - x.best).toFixed(2) + ' с' : '') + '</small></span><em>' + fmt(x.best) + '</em>' + (UC.cmp ? '<u>' + (pl > 1 ? pl + '-е из ' + tot + '<br>' + dd(x.best - C.best[t]) + ' с' : 'лучшее<br>из ' + tot) + '</u>' : '') + '</button>';
+    }).join('');
+    const foot = '<div class="rl-f" style="--k:' + n + '">' + '<button type="button" class="rl-all u" data-p="' + esc(p.name) + '">Все трассы ученика</button>' + (canWrite() ? '<button type="button" class="uc-plus u" data-p="' + esc(p.name) + '">Вписать время</button>' : '') + '</div>';
+    return '<div class="rl-p' + (on ? ' on' : '') + (p.runs ? '' : ' empty') + '" data-k="' + esc(p.k) + '" style="--i:' + Math.min(i, 14) + ';--n:' + (n + 1) + '"><button type="button" class="rl-h" aria-expanded="' + on + '"><span class="rl-nm">' + nm(p.name) + '</span><span class="rl-m">' + (p.runs ? p.done + ' из ' + C.TS.length + ' трасс · заездов ' + p.runs : 'пока не летал') + '</span><span class="rl-pl" aria-hidden="true"></span></button>' +
+      '<div class="rl-b"><div class="rl-in">' + (n ? rows : '<p class="rl-none">На этом классе дрона трасс ещё нет.</p>') + foot + '</div></div></div>';
+  }).join('') + '</div>';
+}
+function rollToggle(b) {
+  const box = b.closest('.rl-p'), k = box.dataset.k, was = box.classList.contains('on');
+  document.querySelectorAll('#rl .rl-p.on').forEach(el => { el.classList.remove('on'); el.querySelector('.rl-h').setAttribute('aria-expanded', 'false'); });
+  UC.open = '';
+  if (!was) {
+    box.classList.add('on'); b.setAttribute('aria-expanded', 'true'); UC.open = k;
+    setTimeout(() => { try { const m = g('ucMain'), r = box.getBoundingClientRect(), mr = m.getBoundingClientRect(); if (r.top < mr.top) m.scrollTo({ top: m.scrollTop + r.top - mr.top - 8, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } catch (e) {} }, 60);
+  }
+}
+function spark(runs) {
+  if (runs.length < 2) return '';
+  const v = runs.map(l => l.sec), mn = Math.min(...v), mx = Math.max(...v), W = 84, H = 26, st = W / (v.length - 1);
+  const y = s => mx === mn ? H / 2 : 3 + (H - 6) * (s - mn) / (mx - mn);
+  return '<svg class="uc-sp" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + v.map((s, i) => (i * st).toFixed(1) + ',' + y(s).toFixed(1)).join(' ') + '"/><circle cx="' + ((v.indexOf(mn)) * st).toFixed(1) + '" cy="' + y(mn).toFixed(1) + '" r="2.6"/></svg>';
+}
+function viewPilot() {
+  const C = CALC;
+  const PL = C.P; if (!PL.length) return none('Ученики не найдены', '');
+  if (!UC.pilot || !PL.some(p => p.k === normName(UC.pilot))) UC.pilot = (PL.slice().sort((a, b) => b.runs - a.runs)[0] || PL[0]).name;
+  const k = normName(UC.pilot), p = PL.find(x => x.k === k), c = C.cell[k] || {};
+  const chips = '<div class="uc-chips" id="ucPl">' + PL.slice().sort((a, b) => (b.runs ? 1 : 0) - (a.runs ? 1 : 0)).map(x => '<button type="button" class="' + (x.k === k ? 'on' : '') + (x.runs ? '' : ' no') + '" data-n="' + esc(x.name) + '">' + nm(x.name) + '</button>').join('') + '</div>';
+  const mine = C.TS.filter(t => c[t]), crash = mine.reduce((a, t) => a + c[t].runs.reduce((s, l) => s + l.crash, 0), 0);
+  const bt = mine.sort((a, b) => c[a].best - c[b].best)[0];
+  let h = chips + '<div class="uc-pc"><div class="uc-pch"><h2>' + nm(UC.pilot) + '</h2><span class="uc-dtag">' + esc(UC.d) + '</span>' + (canWrite() ? '<button type="button" class="uc-plus" data-p="' + esc(UC.pilot) + '">+ время</button>' : '') + '</div>' +
+    '<div class="uc-st"><div><b>' + p.done + ' из ' + C.TS.length + '</b><span>трасс пройдено</span></div><div><b>' + p.runs + '</b><span>заездов</span></div><div><b>' + (bt ? fmt(c[bt].best) : '-') + '</b><span>' + (bt ? 'лучшее: ' + esc(bt) : 'лучшее время') + '</span></div><div><b>' + crash + '</b><span>аварий всего</span></div>' + (UC.cmp ? '<div><b>' + p.gold + '</b><span>лучших на трассах</span></div>' : '') + '</div>' + legend();
+  h += '<div class="uc-pl">' + C.TS.map((t, i) => {
+    const x = c[t];
+    if (!x) return '<button type="button" class="uc-pr todo" data-p="' + esc(UC.pilot) + '" data-t="' + esc(t) + '" data-e="1" style="--i:' + Math.min(i, 14) + '"><span class="n"><b>' + esc(t) + '</b><small>ещё не летал</small></span><em>-</em></button>';
+    const r = C.best[t] / x.best, last = x.runs[x.runs.length - 1], pl = C.place(k, t), tot = C.total(t), first = x.runs[0];
+    const gain = x.runs.length > 1 ? first.sec - x.best : 0;
+    return '<button type="button" class="uc-pr ' + (UC.cmp ? heat(r) : 'h0') + '" data-p="' + esc(UC.pilot) + '" data-t="' + esc(t) + '" data-e="1" style="--i:' + Math.min(i, 14) + '"><span class="n"><b>' + esc(t) + '</b><small>заездов ' + x.runs.length + (last.sec !== x.best ? ' · последний ' + fmt(last.sec) : '') + (gain > 0.004 ? ' · с первого стало быстрее на ' + gain.toFixed(2) : '') + '</small>' +
+      (UC.cmp ? '<span class="uc-gb"><i style="width:' + (100 * r).toFixed(0) + '%"></i></span>' : '') + '</span>' + spark(x.runs) + '<em>' + fmt(x.best) + '</em>' + (UC.cmp ? '<u>' + pl + '-е из ' + tot + (pl > 1 ? '<br>' + dd(x.best - C.best[t]) + ' с' : '<br>лучшее') + '</u>' : '') + '</button>';
+  }).join('') + '</div></div>';
+  return h;
+}
+function mainDraw(anim) {
+  const m = g('ucMain'), b0 = g('ucBody'), top = m.scrollTop;
+  calc();
+  const h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
+  if (typeof source !== 'undefined' && source === 'sample' && !laps().length) { b0.innerHTML = none('Загружаю данные…', 'Если долго - проверьте интернет.'); return; }
+  b0.innerHTML = '<div class="uc-in' + (anim ? ' an' : '') + '">' + h + '</div>';
+  m.scrollTop = anim ? 0 : top;
+  b0.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('uc-nm') || b.classList.contains('uc-card')) { UC.back = UC.view; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
+    if (b.classList.contains('rl-h')) { rollToggle(b); return; }
+    if (b.classList.contains('rl-all')) { UC.back = 'roll'; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
+    if (b.dataset.n) { UC.pilot = b.dataset.n; mainDraw(true); return; }
+    if (b.classList.contains('uc-plus')) { openSheet(b.dataset.p || (UC.view === 'pilot' ? UC.pilot : ''), b.dataset.t || ''); return; }
+    if (b.dataset.p !== undefined && (b.dataset.t || b.classList.contains('uc-add'))) { openSheet(b.dataset.p, b.dataset.t || ''); return; }
+  };
+}
+function all(anim) { calc(); ctlDraw(); topDraw(); mainDraw(anim !== false); }
+
+/* ---------- запись и правка времени ---------- */
+const mineRows = () => (data['Заезды'] || []).filter(l => dkey(l['Дата']) === dkey(todayStr())).map(l => ({ 'Пилот': l['Пилот'], 'Трасса': l['Трасса'], 'Время круга': l['Время круга'], 'Формат': l['Формат'], 'Аварии': l['Аварии'], 'Дрон': l['Дрон'] }));
+async function helperPush(out) {
+  const r = await api({ op: 'todayLaps', key: ss_.get(PIN_KEY), selo: VIEW, laps: out });
+  if (!r.ok) { if (/Неверный PIN/i.test(r.error || '')) logout(true); throw new Error(r.error || 'ошибка'); }
+  RAW['Заезды'] = r.laps; RAW['Пилоты'] = [].concat(RAW['Пилоты'] || [], r.pilots || []); data['Трассы'] = [].concat(data['Трассы'] || [], r.tracks || []);
+  applySelo(); ls.set(CACHE_KEY, JSON.stringify({ t: Date.now(), id: sheetId(), data: RAW, sela: SELA }));
+}
+const rawOf = l => { const z = (data['Заезды'] || [])[l._i] || {}; return { 'Пилот': z['Пилот'], 'Трасса': l.track, 'Время круга': z['Время круга'], 'Дрон': l.droneRaw, 'Аварии': String(l.crash) }; };
+const sameRow = (a, b) => ['Пилот', 'Трасса', 'Время круга', 'Дрон', 'Аварии'].every(k => String(a[k] || '') === String(b[k] || ''));
+function writeCheck() {
+  if (!canWrite()) return 'Чтобы вписывать время, войдите по PIN (кнопка "Войти" вверху).';
+  if (VIEW === 'all') return 'Выберите свою площадку вверху страницы.';
+  if (selRO() || (MY_SELO && VIEW !== MY_SELO && ROLE !== 'admin')) return 'Записывать можно только на своей площадке: ' + seloName(MY_SELO) + '.';
+  return '';
+}
+const canEditLap = l => !writeCheck() && (ROLE !== 'helper' || isToday(l));
+async function addLap(row) {
+  if (ROLE === 'helper') await helperPush(mineRows().concat([row]));
+  else await postSheet('Заезды', (data['Заезды'] || []).concat([Object.assign({ 'Дата': todayStr() }, row)]));
+}
+async function editLap(l, sec, crash) {
+  const patch = { 'Время круга': lapStore(sec), 'Аварии': String(crash) };
+  if (ROLE === 'helper') { const m = mineRows(), old = rawOf(l); let j = -1; m.forEach((x, k) => { if (sameRow(x, old)) j = k; }); if (j < 0) throw new Error('запись уже не найдена'); m[j] = Object.assign({}, m[j], patch); await helperPush(m); }
+  else { const Z = (data['Заезды'] || []).slice(); if (!Z[l._i]) throw new Error('запись уже не найдена'); Z[l._i] = Object.assign({}, Z[l._i], patch); await postSheet('Заезды', Z); }
+}
+async function delLap(l) {
+  if (ROLE === 'helper') { const m = mineRows(), old = rawOf(l); let j = -1; m.forEach((x, k) => { if (sameRow(x, old)) j = k; }); if (j < 0) throw new Error('запись уже не найдена'); m.splice(j, 1); await helperPush(m); }
+  else { const Z = (data['Заезды'] || []).slice(); if (!Z[l._i]) throw new Error('запись уже не найдена'); Z.splice(l._i, 1); await postSheet('Заезды', Z); }
+}
+
+/* ---------- окно "заезды ученика на трассе" ---------- */
+function openSheet(pilot, track) {
+  E.open = 1; E.pilot = pilot || ''; E.track = track || (CALC.TS.includes(UC.lastT) ? UC.lastT : (CALC.TS[0] || '')); E.crash = 0; E.msg = '';
+  const el = g('ucSheet'); el.hidden = false; document.body.classList.add('uc-lock'); sheetDraw(true);
+  requestAnimationFrame(() => el.classList.add('in'));
+}
+function closeSheet() { E.open = 0; const el = g('ucSheet'); el.classList.remove('in'); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('uc-lock'); all(false); }
+function sheetDraw(first) {
+  const el = g('ucSheet'), C = calc(), k = normName(E.pilot), c = cellOf(k, E.track), runs = c ? c.runs.slice().reverse() : [], wc = writeCheck();
+  const old = { name: g('usN') && g('usN').value, time: g('usT') && g('usT').value };
+  el.innerHTML = '<div class="us-bg" id="usBg"></div><div class="us-card" role="dialog" aria-modal="true" aria-label="Заезды ученика"><div class="us-h"><b>Заезды и время</b><button type="button" class="uc-b on" id="usX">Готово</button></div><div class="us-body">' +
+    '<label class="us-l">Ученик (имя и класс)<input id="usN" list="usPl" autocomplete="off" maxlength="60" placeholder="Например: Иван (7 класс)" value="' + esc(old.name != null ? old.name : E.pilot) + '"></label><datalist id="usPl">' + allPilots().map(p => '<option value="' + esc(p['Пилот']) + '">').join('') + '</datalist>' +
+    '<div class="us-l">Трасса</div><div class="uc-chips wrap" id="usTr">' + (C.TS.length ? C.TS.map(t => '<button type="button" class="' + (t === E.track ? 'on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('') : '<span class="uc-dim">Трасс нет - добавьте на сайте</span>') + '</div>' +
+    '<div class="us-ctx">' + esc(simLbl(UC.sim)) + ' · класс дрона: <button type="button" class="us-dr" id="usDr">' + esc(UC.d) + ' ⇄</button></div>' +
+    '<div class="us-l">Заезды на этой трассе' + (runs.length ? ' (' + runs.length + ')' : '') + '</div>' +
+    (runs.length ? '<div class="us-runs">' + runs.map(l => { const ok = canEditLap(l), isB = c && l.sec === c.best;
+      return '<div class="us-run' + (isB ? ' best' : '') + '" data-i="' + l._i + '"><span class="d">' + esc(l.date || 'без даты') + (isB ? '<i>лучшее</i>' : '') + '</span>' + (ok ? '<input class="rt" inputmode="text" value="' + esc(fmt(l.sec)) + '" aria-label="Время"><span class="cr"><button type="button" data-a="cm">−</button><b>' + l.crash + '</b><button type="button" data-a="cp">+</button></span><button type="button" class="sv" data-a="sv" disabled aria-label="Сохранить">✓</button><button type="button" class="dl" data-a="dl" aria-label="Удалить заезд">✕</button>' : '<em>' + fmt(l.sec) + '</em><span class="cr ro">аварий: ' + l.crash + '</span>') + '</div>'; }).join('') + '</div>' : '<p class="uc-dim us-emp">' + (E.pilot ? 'На этой трассе заездов у ученика пока нет.' : 'Выберите ученика.') + '</p>') +
+    '<div class="us-add"><div class="us-l">' + (wc ? 'Новый заезд' : 'Вписать новый заезд') + '</div>' +
+    (wc ? '<p class="us-warn">' + esc(wc) + '</p>' + (ROLE ? '' : '<button type="button" class="uc-b on" id="usLogin">Войти по PIN</button>') :
+    '<input id="usT" class="us-time" type="text" inputmode="text" enterkeyhint="done" autocomplete="off" placeholder="49.35 или 1:05.32" value="' + esc(old.time || '') + '" aria-label="Время круга"><div class="us-pre" id="usPre"></div>' +
+    '<div class="us-cr"><span>Аварии</span><button type="button" id="usCm" aria-label="Меньше">−</button><b id="usCn">' + E.crash + '</b><button type="button" id="usCp" aria-label="Больше">+</button></div>' +
+    '<details class="us-md"><summary>Модель дрона (по желанию)</summary><input id="usM" maxlength="30" placeholder="-"></details>' +
+    '<button type="button" class="us-save" id="usS">Записать</button>') +
+    (E.msg ? '<div class="us-ok">' + esc(E.msg) + '</div>' : '') + '</div></div></div>';
+  if (first) { g('usBg').onclick = closeSheet; }
+  g('usBg').onclick = closeSheet; g('usX').onclick = closeSheet;
+  const nameIn = g('usN'); nameIn.oninput = () => { E.pilot = nameIn.value; preview(); };
+  nameIn.onchange = () => { E.pilot = nameIn.value; E.msg = ''; sheetDraw(); };
+  g('usTr').onclick = e => { const b = e.target.closest('button'); if (!b) return; E.track = b.dataset.t; UC.lastT = E.track; E.msg = ''; sheetDraw(); };
+  g('usDr').onclick = () => { UC.d = DTYPES[(DTYPES.indexOf(UC.d) + 1) % DTYPES.length]; save(); E.msg = ''; sheetDraw(); };
+  const lg = g('usLogin'); if (lg) lg.onclick = () => { closeSheet(); openLogin(); };
+  el.querySelectorAll('.us-run').forEach(row => {
+    const l = laps().filter(x => x._i === +row.dataset.i)[0]; if (!l) return;
+    const inp = row.querySelector('.rt'), sv = row.querySelector('.sv'); if (!inp) return;
+    let cr = l.crash; const dirty = () => { const s = lapSec(inp.value.trim().replace(',', '.')); sv.disabled = !(s && (Math.abs(s - l.sec) > 0.0001 || cr !== l.crash)); inp.classList.toggle('bad', !s); };
+    inp.oninput = dirty;
+    row.querySelector('[data-a=cm]').onclick = () => { cr = Math.max(0, cr - 1); row.querySelector('.cr b').textContent = cr; dirty(); };
+    row.querySelector('[data-a=cp]').onclick = () => { cr++; row.querySelector('.cr b').textContent = cr; dirty(); };
+    sv.onclick = async () => { const s = lapSec(inp.value.trim().replace(',', '.')); if (!s) return; sv.disabled = true;
+      try { await editLap(l, inp.value.trim().replace(',', '.'), cr); E.msg = 'Время исправлено: ' + fmt(s); renderAll(); sheetDraw(); toast('Исправлено', 'ok'); } catch (e) { toast('Не сохранилось: ' + e.message, 'bad'); sv.disabled = false; } };
+    row.querySelector('[data-a=dl]').onclick = async () => { if (!confirm('Удалить заезд: ' + pnm(l.pilot) + ' - ' + fmt(l.sec) + '?')) return;
+      try { await delLap(l); E.msg = 'Заезд удалён'; renderAll(); sheetDraw(); toast('Заезд удалён', 'ok'); } catch (e) { toast('Не удалилось: ' + e.message, 'bad'); } };
+  });
+  if (!wc) {
+    const T = g('usT'); T.oninput = preview; T.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); doSave(); } };
+    g('usCm').onclick = () => { E.crash = Math.max(0, E.crash - 1); g('usCn').textContent = E.crash; };
+    g('usCp').onclick = () => { E.crash++; g('usCn').textContent = E.crash; };
+    g('usS').onclick = doSave; preview();
+    if (first && E.pilot && !/Mobi|Android|iPhone/i.test(navigator.userAgent)) setTimeout(() => { try { T.focus(); } catch (e) {} }, 80);
+  }
+}
+function preview() {
+  const p = g('usPre'), T = g('usT'); if (!p || !T) return;
+  const v = T.value.trim().replace(',', '.'); if (!v) { p.textContent = 'Например 49.35 или 1:05.32'; p.className = 'us-pre'; return; }
+  const s = lapSec(v); if (!s) { p.textContent = 'Не похоже на время. Пример: 49.35 или 1:05.32'; p.className = 'us-pre bad'; return; }
+  const k = normName(E.pilot), c = cellOf(k, E.track); let txt = fmt(s);
+  if (UC.cmp && E.track) { let n = 1, tot = 1; Object.keys(CALC.cell).forEach(o => { if (o === k || !CALC.cell[o][E.track]) return; tot++; if (CALC.cell[o][E.track].best < Math.min(s, c ? c.best : Infinity)) n++; }); txt += ' - будет ' + n + '-е место из ' + tot; }
+  if (c) txt += s < c.best ? ' · лучше прежнего на ' + (c.best - s).toFixed(2) + ' с' : ' · не лучше прежнего (' + fmt(c.best) + '), в таблице останется лучшее';
+  p.textContent = txt; p.className = 'us-pre ok';
+}
+async function doSave() {
+  if (E.busy) return;
+  const name = (g('usN').value || '').trim().replace(/\s+/g, ' '), t = E.track, raw = (g('usT').value || '').trim().replace(',', '.');
+  if (!name) return toast('Впишите ученика (имя и класс)', 'bad');
+  if (!t) return toast('Выберите трассу', 'bad');
+  if (!lapSec(raw)) return toast('Проверьте время - пример 49.35 или 1:05.32', 'bad');
+  const known = allPilots().find(p => normName(p['Пилот']) === normName(name)), pn = known ? known['Пилот'] : name;
+  const md = (g('usM') ? g('usM').value : '').trim().replace(/\s+/g, ' ').replace(/\//g, ' ');
+  const row = { 'Пилот': pn, 'Трасса': t, 'Время круга': lapStore(raw), 'Формат': trackFmt(t) || UC.sim, 'Аварии': String(E.crash), 'Дрон': dStore(UC.d, md) };
+  const btn = g('usS'); E.busy = 1; btn.disabled = true; btn.textContent = 'Записываю…';
+  try { await addLap(row); curTrack = t; const prev = cellOf(normName(pn), t); E.pilot = pn; E.crash = 0; renderAll(); calc();
+    const c = cellOf(normName(pn), t); E.msg = 'Записано: ' + pnm(pn) + ' - ' + fmt(lapSec(raw)) + (c && c.runs.length > 1 && lapSec(raw) <= c.best ? ' (лучшее время на трассе у ученика)' : ''); toast('Записано', 'ok'); sheetDraw(); }
+  catch (e) { toast('Не записалось: ' + e.message, 'bad'); const b = g('usS'); if (b) { b.disabled = false; b.textContent = 'Записать'; } }
+  E.busy = 0;
+}
+
+/* ---------- управление ---------- */
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && E.open) closeSheet(); });
+const _ra = renderAll;
+renderAll = function () { _ra.apply(this, arguments); try { if (E.open) { if (!E.busy && !(document.activeElement && /INPUT/.test(document.activeElement.tagName) && g('ucSheet').contains(document.activeElement))) sheetDraw(); } else { calc(); ctlDraw(); topDraw(); mainDraw(false); } } catch (e) {} };
+document.documentElement.classList.add('uc');
+document.title = 'Ученики и трассы - клуб «Взлёт»';
+if (typeof data !== 'undefined' && data) all(true); else g('ucTop').innerHTML = '<div class="uc-ttl"><b>Ученики и трассы</b><small>загружаю…</small></div>';
+})();
