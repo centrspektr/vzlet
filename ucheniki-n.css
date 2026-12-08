@@ -305,3 +305,51 @@ html.uc body{background:#0F0F0E}
 #ucScreen .us-l input,#ucScreen .us-time,#ucScreen .us-md input,#ucScreen .us-run input{-webkit-appearance:none;appearance:none;border-radius:0;border:0;border-bottom:1px solid var(--ln);background:transparent;padding:0 2px}
 .us-l{font-weight:500;letter-spacing:.2em;text-transform:uppercase;font-size:10.5px}
 .us-h b{font:400 20px "Playfair Display",Georgia,serif}
+/* ===== переодевание видов: Ученик, Таблица, Карточки, Трассы (содержимое и раскладка те же) ===== */
+@keyframes rlIn{from{opacity:0;transform:translate3d(28px,0,0)}to{opacity:1;transform:none}}
+.uc-in.out{opacity:0;transform:translate3d(0,-10px,0);transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.uc-in.an{animation:ucUp .6s var(--ease) both}
+/* полоска учеников: слова с линией */
+.uc-chips{gap:clamp(14px,2.2vw,28px);border-bottom:1px solid var(--ln);padding:0;margin-bottom:14px}
+.uc-chips button{position:relative;min-height:46px;padding:0;border:0;background:none!important;font:300 15px/1 Jost,system-ui,sans-serif;color:var(--faint);transition:color .4s var(--ease)}
+.uc-chips button::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--ink);transform:scaleX(0);transform-origin:0 50%;transition:transform .6s var(--ease)}
+.uc-chips button.on{color:var(--ink)}.uc-chips button.on::after{transform:scaleX(1)}
+.uc-chips button.no{opacity:.55}
+@media(hover:hover){.uc-chips button:hover{color:var(--ink)}}
+.uc-pch{border:0}
+.uc-pch h2{font-size:clamp(26px,3.4vw,40px);font-weight:400}
+.uc-dtag{border:0;border-bottom:1px solid var(--ln2);padding:2px 0;font:500 11px/1 Jost,sans-serif;letter-spacing:.24em;text-transform:uppercase}
+.uc-st{gap:clamp(10px,2vw,28px)}
+/* плитки трасс -> строки с тонкой линией, раскатываются по очереди */
+.uc-pl{gap:0 clamp(16px,3vw,48px)}
+.uc-pr{border:0;border-top:1px solid var(--ln);background:transparent!important;padding:10px 0 10px 14px;position:relative;animation:rlIn .8s var(--ease) both;animation-delay:calc(.1s + var(--i,0)*.06s);transition:background .4s}
+.uc-pr::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:var(--ln2)}
+.uc-pr.h5::before{background:var(--br)}
+.uc-pr.todo{border-style:solid;opacity:.5;background:transparent}
+.uc-pr.todo::before{background:var(--ln)}
+.uc-pr .n b{font-weight:400;font-size:16px}
+.uc-pr em{font:400 clamp(19px,2.2vw,24px)/1 "Playfair Display",Georgia,serif}
+.uc-sp{stroke:var(--faint);stroke-width:1}
+.uc-gb,.uc-gb i{height:1px}.uc-gb i{background:var(--br)}
+@media(hover:hover){.uc-pr:hover{background:rgba(255,255,255,.03)!important}}
+/* карточки, трассы, таблица */
+.uc-card{border:0;border-top:1px solid var(--ln);padding:12px 0 12px 14px;position:relative;animation:rlIn .8s var(--ease) both;animation-delay:calc(.05s + var(--i,0)*.05s)}
+.uc-card::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--ln2)}
+.uc-card h3{font-size:20px}
+.uc-pb,.uc-pb i{height:1px}.uc-pb{background:var(--ln)}.uc-pb i{background:var(--br)}
+.uc-dots s{border-radius:0;width:14px;height:14px}
+.uc-cards{gap:0 clamp(14px,2.4vw,40px)}
+.uc-tr{border:0;border-top:1px solid var(--ln);padding:12px 0;animation:rlIn .8s var(--ease) both;animation-delay:calc(.05s + var(--i,0)*.07s)}
+.uc-tr h3{font-size:20px}
+.uc-r{border:0;border-top:1px solid var(--ln);background-color:transparent}
+.uc-r em{font-family:"Playfair Display",Georgia,serif;font-weight:400}
+.uc-tbw{border:0;border-top:1px solid var(--ln)}
+.uc-tb th,.uc-tb td{border-right:0;border-bottom:1px solid var(--ln)}
+.uc-tb thead th{font:500 10px/1.3 Jost,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--faint)}
+.uc-tb thead th span{font-weight:500}
+.uc-nm{font:400 15px Jost,sans-serif}
+.uc-cell b{font-weight:400;font-size:15px}
+.uc-none b{font:400 20px "Playfair Display",Georgia,serif}
+@media(prefers-reduced-motion:reduce){.uc-pr,.uc-card,.uc-tr,.rl-p{animation:none!important}}
+#ucScreen input.uc-q{background:transparent!important;border:0!important;border-bottom:1px solid var(--ln)!important;border-radius:0!important}
+.uc-leg span{background-color:transparent}

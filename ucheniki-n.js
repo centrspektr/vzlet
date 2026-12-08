@@ -24,7 +24,7 @@ if (!ON) return;
 const LSK = 'vzlet_uc2';
 const VIEWS = [['roll', 'Ученики'], ['table', 'Таблица'], ['cards', 'Карточки'], ['tracks', 'Трассы'], ['pilot', 'Ученик']];
 const SORTS = [['name', 'По имени'], ['done', 'По пройденным'], ['recent', 'По свежести']];
-const UC = { sim: '', d: '', view: 'roll', cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
+const UC = { sim: '', d: '', view: 'pilot', cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
 try { const sv = JSON.parse(localStorage.getItem(LSK) || '{}'); ['sim', 'd', 'view', 'cmp', 'sort'].forEach(k => { if (sv[k] !== undefined) UC[k] = sv[k]; }); } catch (e) {}
 if (!UC.sim) UC.sim = (window.SRX && window.SRX.SR.sim) || '';
 if (!UC.d) UC.d = (window.SRX && window.SRX.SR.d) || '';
@@ -203,8 +203,19 @@ function viewPilot() {
   }).join('') + '</div></div>';
   return h;
 }
+let DRAWTOK = 0, FIRST = 1;
+const RM = () => { try { return matchMedia('(prefers-reduced-motion:reduce)').matches; } catch (e) { return false; } };
 function mainDraw(anim) {
+  const old = g('ucBody').firstElementChild;
+  if (anim && !FIRST && old && !RM()) { /* обратная сборка: старое уезжает, потом выкатывается новое */
+    const tok = ++DRAWTOK; old.classList.add('out');
+    setTimeout(() => { if (tok === DRAWTOK) mainDraw2(anim); }, 260); return;
+  }
+  DRAWTOK++; mainDraw2(anim);
+}
+function mainDraw2(anim) {
   const m = g('ucMain'), b0 = g('ucBody'), top = m.scrollTop;
+  FIRST = 0;
   calc();
   const h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
   if (typeof source !== 'undefined' && source === 'sample' && !laps().length) { b0.innerHTML = none('Загружаю данные…', 'Если долго - проверьте интернет.'); return; }
