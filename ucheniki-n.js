@@ -24,9 +24,8 @@ if (!ON) return;
 const LSK = 'vzlet_uc2';
 const VIEWS = [['roll', 'Ученики'], ['table', 'Таблица'], ['cards', 'Карточки'], ['tracks', 'Трассы'], ['pilot', 'Ученик']];
 const SORTS = [['name', 'По имени'], ['done', 'По пройденным'], ['recent', 'По свежести']];
-const UC = { sim: '', d: '', view: 'pilot', pv: 'a', foldOpen: 0, shutB: { todo: 1 }, cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
+const UC = { sim: '', d: '', view: 'pilot', foldOpen: 0, cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '' };
 try { const sv = JSON.parse(localStorage.getItem(LSK) || '{}'); ['sim', 'd', 'view', 'cmp', 'sort'].forEach(k => { if (sv[k] !== undefined) UC[k] = sv[k]; }); } catch (e) {}
-try { const q = (location.search.match(/[?&]v=([abc])/) || [])[1] || localStorage.getItem('vzlet_ucpv'); if (q === 'a' || q === 'b' || q === 'c') UC.pv = q; } catch (e) {}
 if (!UC.sim) UC.sim = (window.SRX && window.SRX.SR.sim) || '';
 if (!UC.d) UC.d = (window.SRX && window.SRX.SR.d) || '';
 const save = () => { try { localStorage.setItem(LSK, JSON.stringify({ sim: UC.sim, d: UC.d, view: UC.view, cmp: UC.cmp, sort: UC.sort })); } catch (e) {} };
@@ -158,7 +157,7 @@ function treeHtml(id, cols) {
   const open = UC['o' + id];
   return '<div class="tre" id="tr" data-id="' + id + '"><i class="tr-rule"></i>' + cols.map((c, i) => {
     const n = c.items.length + 1, on = open === c.key;
-    return '<div class="tc' + (on ? ' open' : '') + (c.empty ? ' empty' : '') + '" data-key="' + esc(c.key) + '" style="--k:' + i + ';--kk:' + Math.min(i, 14) + ';--n:' + n + '"><button type="button" class="th" aria-expanded="' + on + '"><span class="t">' + c.title + '</span><span class="m">' + c.meta + '</span><span class="pl" aria-hidden="true"></span></button>' +
+    return '<div class="tc' + (on ? ' open' : '') + (c.empty ? ' empty' : '') + '" data-key="' + esc(c.key) + '" style="--k:' + i + ';--kk:' + Math.min(i, 14) + ';--n:' + n + '"><button type="button" class="th" aria-expanded="' + on + '"><span class="t">' + c.title + '</span><span class="m">' + c.meta + '</span><span class="pl" aria-hidden="true"></span><i class="dvd a"></i><i class="dvd b"></i></button>' +
       '<div class="tl"><ul>' + (c.items.length ? c.items.map((it, j) => treeItem(Object.assign({ id: id }, it), j, c.items.length)).join('') : '<li class="no"><p>' + (c.none || 'Пока нет заездов.') + '</p></li>') + '</ul>' + (c.foot || '') + '</div></div>';
   }).join('') + '</div>';
 }
@@ -227,7 +226,6 @@ function spark(runs) {
   return '<svg class="uc-sp" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline points="' + v.map((s, i) => (i * st).toFixed(1) + ',' + y(s).toFixed(1)).join(' ') + '"/><circle cx="' + ((v.indexOf(mn)) * st).toFixed(1) + '" cy="' + y(mn).toFixed(1) + '" r="2.6"/></svg>';
 }
 /* ---------- варианты вида "Ученик": А список с полосами, Б таблица-лента, В список с живой линией-разделителем ---------- */
-const PVS = [['a', 'А · Список'], ['b', 'Б · Лента'], ['c', 'В · Линия']];
 function pvData(C, k, c, t) {
   const x = c[t]; if (!x) return null;
   const r = C.best[t] / x.best, last = x.runs[x.runs.length - 1], first = x.runs[0];
@@ -253,30 +251,28 @@ function pvA(C, k, c) {
     '<div class="pa-l">' + (S.done.length ? S.done.map((t, i) => pvRowA(C, k, c, t, i)).join('') : '<p class="pa-none">Пока нет пройденных трасс на этом классе.</p>') + '</div>' +
     (S.todo.length ? '<div class="pa-f' + (fo ? ' open' : '') + '"><button type="button" class="pa-fold" aria-expanded="' + !!fo + '"><span>Ещё не летал</span><i>' + S.todo.length + '</i><s aria-hidden="true"></s></button><div class="pa-fb"><div class="pa-l">' + S.todo.map((t, i) => pvRowA(C, k, c, t, i)).join('') + '</div></div></div>' : '') + '</div>';
 }
-function pvB(C, k, c) {
-  const S = pvSplit(C, c), p = UC.pilot, shut = UC.shutB;
-  const row = t => { const d = pvData(C, k, c, t); if (!d) return '<tr class="pb-row todo" data-p="' + esc(p) + '" data-t="' + esc(t) + '"><td class="pb-t">' + esc(t) + '</td><td colspan="5" class="pb-x">ещё не летал' + (canWrite() ? ' · нажмите, чтобы вписать время' : '') + '</td></tr>';
-    return '<tr class="pb-row ' + (UC.cmp ? heat(d.r) : 'h0') + '" data-p="' + esc(p) + '" data-t="' + esc(t) + '"><td class="pb-t">' + esc(t) + '</td><td class="pb-n">' + d.x.runs.length + '</td><td class="pb-b"><b>' + fmt(d.x.best) + '</b></td><td class="pb-l">' + fmt(d.last.sec) + '</td><td class="pb-s">' + spark(d.x.runs) + '</td><td class="pb-p">' + (UC.cmp ? (d.pl > 1 ? d.pl + '-е из ' + d.tot + ' <small>' + dd(d.x.best - C.best[t]) + '</small>' : 'лучшее') : '') + '</td></tr>'; };
-  const grp = (id, ttl, arr) => '<tbody class="pb-g' + (shut[id] ? ' shut' : '') + '" data-g="' + id + '"><tr class="pb-gh"><td colspan="6"><button type="button" class="pb-gt" aria-expanded="' + !shut[id] + '"><span>' + ttl + '</span><i>' + arr.length + '</i><s aria-hidden="true"></s></button></td></tr>' + arr.map(row).join('') + '</tbody>';
-  return '<div class="pv pv-b"><div class="pb-w"><table class="pb"><thead><tr><th>Трасса</th><th class="pb-n">Заездов</th><th class="pb-b">Лучшее</th><th class="pb-l">Последнее</th><th class="pb-s">Динамика</th><th class="pb-p">' + (UC.cmp ? 'Место' : '') + '</th></tr></thead>' +
-    (S.done.length ? grp('done', 'Летал', S.done) : '') + (S.todo.length ? grp('todo', 'Не летал', S.todo) : '') + '</table></div></div>';
+/* общая раскладка: блоки на живой линии (ствол, косая, светящиеся шарики, подчёркивание с искрой) */
+function dvPage(blocks) {
+  return '<div class="dvw"><i class="dvr"><i></i></i>' + blocks.map((b, n) => '<section class="dvb"><div class="dvh"><h2>' + b.t + '</h2><small>' + (b.s || '') + '</small><i class="dvs"></i><i class="dvd a"></i><i class="dvd b"></i></div><div class="dvbb"><div class="dvi" style="--k:' + n + '">' + b.h + '</div></div></section>').join('') + '</div>';
 }
-function pvC(C, k, c) {
-  const S = pvSplit(C, c), blk = (ttl, sm, rows, n0) => '<section class="dvb"><div class="dvh"><h2>' + ttl + '</h2><small>' + sm + '</small><i class="dvs"></i><i class="dvd a"></i><i class="dvd b"></i></div><div class="dvbb">' + rows + '</div></section>';
-  return '<div class="pv pv-c dvw"><i class="dvr"><i></i></i>' +
-    blk('Пройденные', S.done.length + ' из ' + C.TS.length, '<div class="pa-l">' + (S.done.length ? S.done.map((t, i) => pvRowA(C, k, c, t, i, 1)).join('') : '<p class="pa-none">Пока нет пройденных трасс.</p>') + '</div>') +
-    (S.todo.length ? blk('Ещё не летал', S.todo.length + ' ' + plural(S.todo.length, 'трасса', 'трассы', 'трасс'), '<div class="pa-l">' + S.todo.map((t, i) => pvRowA(C, k, c, t, i, 1)).join('') + '</div>') : '') + '</div>';
+function pilotList(C, k, c, st) {
+  const S = pvSplit(C, c), fo = UC.foldOpen, nTod = S.todo.length;
+  return dvPage([
+    { t: 'Сводка', s: esc(UC.d), h: st },
+    { t: 'Пройденные', s: S.done.length + ' из ' + C.TS.length + (UC.cmp ? ' · полоса - близость к лучшему на трассе' : ''), h: '<div class="pa-l">' + (S.done.length ? S.done.map((t, i) => pvRowA(C, k, c, t, i)).join('') : '<p class="pa-none">Пока нет пройденных трасс на этом классе.</p>') + '</div>' },
+    nTod ? { t: 'Ещё не летал', s: nTod + ' ' + plural(nTod, 'трасса', 'трассы', 'трасс'), h: '<div class="pa-f' + (fo ? ' open' : '') + '"><button type="button" class="pa-fold" aria-expanded="' + !!fo + '"><span>Показать трассы</span><s aria-hidden="true"></s></button><div class="pa-fb"><div class="pa-l">' + S.todo.map((t, i) => pvRowA(C, k, c, t, i)).join('') + '</div></div></div>' } : null
+  ].filter(Boolean));
 }
-function pvSwitch() { return '<div class="pv-sw" id="pvSw"><span>Оформление</span>' + PVS.map(v => '<button type="button" class="' + (UC.pv === v[0] ? 'on' : '') + '" data-pv="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>'; }
-function pilotList(C, k, c) { return pvSwitch() + (UC.pv === 'b' ? pvB : UC.pv === 'c' ? pvC : pvA)(C, k, c); }
-/* линия-разделитель (вариант В): блоки рисуются по очереди, каждый - когда виден */
+/* линия-разделитель: блоки рисуются по очереди, каждый - когда виден; при перерисовке без анимации сразу готово */
 function dvStart() {
   const w = document.querySelector('.dvw'); if (!w) return;
   const blks = [].slice.call(w.querySelectorAll('.dvb')), geo = () => blks.forEach(b => { const h = b.querySelector('.dvh').offsetHeight; if (h) b.style.setProperty('--bhh', h + 'px'); });
-  const R = RM(); const go = () => { geo(); w.classList.add('go'); if (R) { blks.forEach(b => b.classList.add('on')); return; }
-    const q = []; let busy = 0; const pump = () => { if (busy || !q.length) return; busy = 1; q.shift().classList.add('on'); setTimeout(() => { busy = 0; pump(); }, 1400); };
-    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !e.target._s) { e.target._s = 1; q.push(e.target); q.sort((a, b) => blks.indexOf(a) - blks.indexOf(b)); pump(); } }), { root: g('ucMain'), rootMargin: '0px 0px -8% 0px' });
-    setTimeout(() => blks.forEach(b => io.observe(b)), 500); };
+  const R = RM() || !FRESH; if (R) w.classList.add('inst');
+  const go = () => { geo(); w.classList.add('go'); if (R) { blks.forEach(b => b.classList.add('on')); return; }
+    const q = []; let busy = 0; const pump = () => { if (busy || !q.length) return; busy = 1; q.shift().classList.add('on'); setTimeout(() => { busy = 0; pump(); }, 1300); };
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !e.target._s) { e.target._s = 1; q.push(e.target); q.sort((a, b) => blks.indexOf(a) - blks.indexOf(b)); pump(); } }), { root: g('ucMain'), rootMargin: '0px 0px -6% 0px' });
+    setTimeout(() => blks.forEach(b => io.observe(b)), 400); };
+  let gw = innerWidth; window.addEventListener('resize', () => { if (innerWidth !== gw) { gw = innerWidth; geo(); } });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
 }
 function viewPilot() {
@@ -289,7 +285,8 @@ function viewPilot() {
   const bt = mine.sort((a, b) => c[a].best - c[b].best)[0];
   let h = chips + '<div class="uc-pc"><div class="uc-pch"><h2>' + nm(UC.pilot) + '</h2><span class="uc-dtag">' + esc(UC.d) + '</span>' + (canWrite() ? '<button type="button" class="uc-plus" data-p="' + esc(UC.pilot) + '">+ время</button>' : '') + '</div>' +
     '<div class="uc-st"><div><b>' + p.done + ' из ' + C.TS.length + '</b><span>трасс пройдено</span></div><div><b>' + p.runs + '</b><span>заездов</span></div><div><b>' + (bt ? fmt(c[bt].best) : '-') + '</b><span>' + (bt ? 'лучшее: ' + esc(bt) : 'лучшее время') + '</span></div><div><b>' + crash + '</b><span>аварий всего</span></div>' + (UC.cmp ? '<div><b>' + p.gold + '</b><span>лучших на трассах</span></div>' : '') + '</div>' + legend();
-  h += pilotList(C, k, c) + '</div>';
+  const iSt = h.indexOf('<div class="uc-st">'), st = h.slice(iSt); h = h.slice(0, iSt);
+  h += pilotList(C, k, c, st) + '</div>';
   return h;
 }
 let DRAWTOK = 0, FIRST = 1;
@@ -306,18 +303,19 @@ function mainDraw2(anim) {
   const m = g('ucMain'), b0 = g('ucBody'), top = m.scrollTop;
   FIRST = 0;
   calc();
-  const h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
+  let h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
+  if (UC.view === 'table' || UC.view === 'cards') {
+    const mk = UC.view === 'table' ? '<div class="uc-hint">' : '<div class="uc-cards">', i = h.indexOf(mk);
+    if (i > 0) h = dvPage([{ t: 'Сводка', s: esc(UC.d), h: h.slice(0, i) }, { t: UC.view === 'table' ? 'Таблица' : 'Карточки', s: UC.view === 'table' ? 'ученики и трассы' : 'по ученикам', h: h.slice(i) }]);
+  }
   if (typeof source !== 'undefined' && source === 'sample' && !laps().length) { b0.innerHTML = none('Загружаю данные…', 'Если долго - проверьте интернет.'); return; }
   b0.innerHTML = '<div class="uc-in' + (anim ? ' an' : '') + '">' + h + '</div>';
   m.scrollTop = anim ? 0 : top;
   FRESH = anim ? 1 : 0; treeStart(); dvStart();
   b0.onclick = e => {
-    const tr = e.target.closest('tr.pb-row'); if (tr) { openSheet(tr.dataset.p, tr.dataset.t); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('uc-nm') || b.classList.contains('uc-card')) { UC.back = UC.view; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
-    if (b.dataset.pv) { UC.pv = b.dataset.pv; try { localStorage.setItem('vzlet_ucpv', UC.pv); } catch (e) {} mainDraw(true); return; }
     if (b.classList.contains('pa-fold')) { UC.foldOpen = UC.foldOpen ? 0 : 1; b.setAttribute('aria-expanded', String(!!UC.foldOpen)); b.parentNode.classList.toggle('open', !!UC.foldOpen); return; }
-    if (b.classList.contains('pb-gt')) { const tb = b.closest('tbody'), id = tb.dataset.g; UC.shutB[id] = UC.shutB[id] ? 0 : 1; tb.classList.toggle('shut', !!UC.shutB[id]); b.setAttribute('aria-expanded', String(!UC.shutB[id])); return; }
     if (b.classList.contains('th')) { colToggle(b); return; }
     if (b.classList.contains('tw')) { subToggle(b); return; }
     if (b.classList.contains('rl-all')) { UC.back = 'roll'; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
