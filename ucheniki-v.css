@@ -161,3 +161,46 @@ li.sopen .inf{opacity:1;transform:none;transition:opacity .7s var(--ease) 1.3s,t
   .tw .t{grid-row:1 / span 2}
 }
 .tw .t b{transform-origin:100% 60%}
+/* ===== выбор ученика списком, который выкатывается вниз ===== */
+.pk{position:relative;margin:4px 0 14px;border-bottom:1px solid var(--ln);--ease:cubic-bezier(.22,1,.36,1);--draw:cubic-bezier(.4,0,.6,1)}
+.pk-b{all:unset;box-sizing:border-box;position:relative;display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"t m p";align-items:center;gap:6px 18px;width:100%;min-height:62px;padding:8px 0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pk-t{grid-area:t;font:400 clamp(22px,2.8vw,30px)/1.15 "Playfair Display",Georgia,serif;color:#fff}
+.pk-m{grid-area:m;font:500 10.5px/1.3 Jost,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);text-align:right}
+.pk-b .pl{grid-area:p;position:relative;width:22px;height:22px}
+.pk-b .pl::before,.pk-b .pl::after{content:"";position:absolute;left:3px;right:3px;top:50%;height:1px;background:#fff;transition:transform .6s var(--ease)}
+.pk-b .pl::after{transform:rotate(90deg)}
+.pk.open .pk-b .pl::after{transform:none}
+.pk-b::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--irid);transform:scaleX(0);transform-origin:0 50%;transition:transform .5s var(--draw)}
+.pk.open .pk-b::after,.pk-b:focus-visible::after{transform:scaleX(1);transition:transform .75s var(--draw)}
+@media(hover:hover){.pk-b:hover::after{transform:scaleX(1);transition:transform .75s var(--draw)}}
+.pk-l{display:grid;grid-template-rows:0fr;transition:grid-template-rows .55s var(--ease) .15s}
+.pk.open .pk-l{grid-template-rows:1fr;transition:grid-template-rows .8s var(--ease)}
+.pk-l>div{min-height:0;overflow:hidden}
+.pk-l ul{list-style:none;margin:0;padding:0 0 6px;max-height:min(52vh,460px);overflow-y:auto;scrollbar-width:thin}
+.pk-l li{opacity:0;transform:translate3d(-24px,0,0);transition:opacity .3s var(--ease),transform .4s var(--ease)}
+.pk.open .pk-l li{opacity:1;transform:none;transition:opacity .6s var(--ease) calc(.15s + var(--k)*.04s),transform .8s var(--ease) calc(.15s + var(--k)*.04s)}
+.pk-l li button{all:unset;box-sizing:border-box;position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:14px;width:100%;min-height:48px;padding:10px 4px 10px 14px;cursor:pointer;border-top:1px solid var(--ln);color:var(--dim);font-size:17px;-webkit-tap-highlight-color:transparent}
+.pk-l li button small{font:500 10.5px/1 Jost,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.pk-l li button.no{opacity:.6}
+.pk-l li button.on{color:#fff}
+.pk-l li button::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:var(--irid);transform:scaleY(0);transform-origin:50% 0;transition:transform .4s var(--ease)}
+.pk-l li button.on::before,.pk-l li button:focus-visible::before{transform:none}
+@media(hover:hover){.pk-l li button:hover{color:#fff;background:rgba(157,123,255,.1)}.pk-l li button:hover::before{transform:none}}
+@media(max-width:640px){.pk-b{grid-template-columns:1fr auto;grid-template-areas:"t p" "m p"}.pk-m{text-align:left}}
+/* ===== подсветка анимированной полоской: карточки, строки, ученики в таблице ===== */
+.uc-card,.uc-nm,.uc-cell,.pa-r,.tw,.lp,.pk-l li button,.uc-cell{--hl:linear-gradient(90deg,#6ee7ff,#9d7bff,#ff7ad9,#ffc978)}
+.uc-card,.uc-nm,.uc-cell,.pa-r,.tw,.lp{background-image:var(--hl);background-repeat:no-repeat;background-position:0 100%;background-size:0 2px;transition:background-size .6s cubic-bezier(.22,1,.36,1)}
+.tw.h5{background-image:var(--hl),linear-gradient(90deg,rgba(255,201,120,.12),transparent 70%);background-size:0 2px,100% 100%;background-repeat:no-repeat}
+.uc-card:focus-visible,.uc-nm:focus-visible,.uc-cell:focus-visible,.pa-r:focus-visible,.tw:focus-visible,.lp:focus-visible,.uc-card:active,.uc-nm:active,.uc-cell:active,.pa-r:active,.tw:active,.lp:active{background-size:100% 2px;outline:0}
+@media(hover:hover){.uc-card:hover,.uc-nm:hover,.uc-cell:hover,.pa-r:hover,.tw:hover,.lp:hover{background-size:100% 2px}.tw.h5:hover{background-size:100% 2px,100% 100%}}
+.uc-card:hover,.uc-card:active{border-color:rgba(157,123,255,.7)}
+.tw.h5:active,.tw.h5:focus-visible{background-size:100% 2px,100% 100%}
+.uc-nm .rk{font:500 11px/1 Jost,sans-serif;font-style:normal;color:var(--br);margin-right:8px;min-width:1.4em;display:inline-block}
+.uc-tb .n{color:#fff}
+/* копировать название трассы */
+.cpy{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;min-height:44px;cursor:pointer;font:500 10.5px/1 Jost,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--acc);margin-left:auto}
+.cpy::after{content:"";position:absolute;left:0;right:0;bottom:11px;height:1px;background:currentColor;transform:scaleX(.0);transform-origin:0 50%;transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.cpy:hover::after,.cpy:focus-visible::after,.cpy:active::after{transform:scaleX(1)}
+.us-l .cpy{margin-left:12px;min-height:30px;font-size:10px}
+.tfo .cpy{margin-left:0}
+@media(hover:none){.cpy::after{transform:scaleX(1);opacity:.45}}
