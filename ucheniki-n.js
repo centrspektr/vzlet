@@ -1,4 +1,4 @@
-/* Взлёт: страница "Ученики и трассы" (адрес ...?ucheniki=1).
+/* Взлёт: страница "Рейтинг пилотов" (таблицы и трассы) (адрес ...?ucheniki=1).
    Отдельная страница на тех же данных рейтинга: кто что летал, сколько раз, какое лучшее время.
    Четыре вида: Таблица, Карточки, Трассы, Ученик. Сравнение с другими включается и выключается.
    Время вносится и правится прямо здесь (по PIN; педагог и помощник - только на своей площадке).
@@ -12,9 +12,9 @@ const pageUrl = on => { const u = selUrl(); u.hash = ''; u.searchParams.delete('
 /* ---------- ссылки на основном сайте ---------- */
 function addLinks() {
   const mn = g('mnMenuList');
-  if (mn && !g('ucLink')) mn.insertAdjacentHTML('afterend', '<a class="mn-row" id="ucLink" href="' + pageUrl(1) + '">Ученики и трассы</a>');
+  if (mn && !g('ucLink')) mn.insertAdjacentHTML('afterend', '<a class="mn-row" id="ucLink" href="' + pageUrl(1) + '">Рейтинг пилотов: таблицы и трассы</a>');
   const box = g('sr');
-  if (box && !box.querySelector('.uc-open')) box.insertAdjacentHTML('afterbegin', '<a class="uc-open" href="' + pageUrl(1) + '">Ученики и трассы<small>кто что летал, лучшее время, вписать и поправить время</small></a>');
+  if (box && !box.querySelector('.uc-open')) box.insertAdjacentHTML('afterbegin', '<a class="uc-open" href="' + pageUrl(1) + '">Рейтинг пилотов: таблицы и трассы<small>кто что летал, лучшее время, вписать и поправить время</small></a>');
 }
 addLinks();
 (function () { const pod = g('plPod'); if (!pod || !window.MutationObserver) return; let busy = 0; new MutationObserver(() => { if (busy) return; busy = 1; try { addLinks(); } catch (e) {} busy = 0; }).observe(pod, { childList: true, subtree: true }); })();
@@ -88,7 +88,7 @@ function topDraw() {
   const vil = VIEW === 'all' ? 'все площадки' : (VIEW === 'irtysh' ? 'с. Иртыш' : seloName(VIEW));
   const sel = (SELA && SELA.length > 1) ? '<select id="ucVil" aria-label="Площадка">' + SELA.map(s => '<option value="' + esc(s.id) + '"' + (s.id === VIEW ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '<option value="all"' + (VIEW === 'all' ? ' selected' : '') + '>Все площадки</option></select>' : '';
   const role = ROLE ? '<button type="button" class="uc-b" id="ucPin">Выйти<span class="uc-rl"> · ' + (ROLE === 'admin' ? 'Тренер' : ROLE === 'teacher' ? 'Педагог' : 'Помощник') + '</span></button>' : '<button type="button" class="uc-b" id="ucPin">Войти</button>';
-  g('ucTop').innerHTML = '<div class="uc-ttl"><b>Ученики и трассы</b><small>клуб "Взлёт" · ' + esc(vil) + '</small></div><div class="uc-tools">' + sel + role + '' + backBtn() + '</div>';
+  g('ucTop').innerHTML = '<div class="uc-ttl"><b>Рейтинг пилотов</b><small>клуб "Взлёт" · ' + esc(vil) + '</small></div><div class="uc-tools">' + sel + role + '' + backBtn() + '</div>';
   const v = g('ucVil'); if (v) v.onchange = () => { const u = selUrl(); u.hash = ''; u.searchParams.delete('rating'); u.searchParams.set('selo', v.value); u.searchParams.set('ucheniki', '1'); location.href = u.toString(); };
   const bk = g('ucBack'); if (bk && bk.tagName === 'BUTTON') bk.onclick = () => { UC.view = UC.back; UC.back = ''; save(); all(true); };
   g('ucPin').onclick = () => { if (ROLE) logout(); else openLogin(); };
@@ -136,7 +136,7 @@ const legend = () => UC.cmp ? '<div class="uc-leg"><span class="h5">лучшее
 function viewTable() {
   const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', 'Тренер добавит трассы на сайте.');
   if (!C.P.length) return none('Ученики не найдены', '');
-  let h = summary() + legend() + '<div class="uc-hint">Нажмите на время - откроются все заезды ученика на этой трассе, там можно поправить и добавить.</div><div class="uc-tbw"><table class="uc-tb"><thead><tr><th class="s">Ученик</th><th class="n">' + (SORTCOL[UC.sort] || 'Пройдено') + '</th>' + C.TS.map(t => '<th title="' + esc(trkFull(t) || t) + '"><span>' + esc(t) + '</span></th>').join('') + '</tr></thead><tbody>';
+  let h = summary() + legend() + '<div class="uc-hint">Нажмите на время - откроются все заезды ученика на этой трассе. Нажмите на название трассы в шапке - скопируется полное название для симулятора.</div><div class="uc-tbw"><table class="uc-tb"><thead><tr><th class="s">Ученик</th><th class="n">' + (SORTCOL[UC.sort] || 'Пройдено') + '</th>' + C.TS.map(t => '<th class="cph" data-cp="' + esc(trkFull(t) || t) + '" title="Нажмите - скопируется полное название: ' + esc(trkFull(t) || t) + '"><span>' + esc(t) + '</span></th>').join('') + '</tr></thead><tbody>';
   C.P.forEach(p => {
     h += '<tr><td class="s"><button type="button" class="uc-nm" data-p="' + esc(p.name) + '">' + (UC.sort !== 'name' ? '<i class="rk">' + (C.P.indexOf(p) + 1) + '</i>' : '') + nm(p.name) + '</button></td><td class="n">' + metric(p, C.TS.length) + '</td>';
     C.TS.forEach(t => {
@@ -221,12 +221,12 @@ function viewTracks() {
     const rows = Object.keys(C.cell).filter(k => C.cell[k][t]).map(k => ({ k, c: C.cell[k][t], name: C.cell[k][t].runs[0].pilot })).sort((a, b) => a.c.best - b.c.best), top = C.best[t];
     return { key: t, title: esc(t), empty: !rows.length, none: 'Пока никто не летал на этой трассе.',
       sum: [[rows.length, plural(rows.length, 'ученик', 'ученика', 'учеников')], [C.nRuns[t] || 0, 'заездов']],
-      foot: (trkFull(t) ? '<p class="uc-full">' + esc(trkFull(t)) + '</p>' : '') + '<div class="tfo"><button type="button" class="cpy u" data-c="' + esc(t) + '">Копировать название</button>' + (canWrite() ? '<button type="button" class="uc-plus u" data-t="' + esc(t) + '">Вписать время</button>' : '') + '</div>',
+      foot: (trkFull(t) ? '<p class="uc-full">' + esc(trkFull(t)) + '</p>' : '') + '<div class="tfo"><button type="button" class="cpy u" data-c="' + esc(trkFull(t) || t) + '">Копировать название</button>' + (canWrite() ? '<button type="button" class="uc-plus u" data-t="' + esc(t) + '">Вписать время</button>' : '') + '</div>',
       items: rows.map((r, i) => ({ key: r.k, p: r.name, t: t, runs: r.c.runs, best: r.c.best, cls: UC.cmp ? heat(top / r.c.best) : 'h0', title: nm(r.name), sub: r.c.runs.length > 1 ? 'заездов ' + r.c.runs.length : 'один заезд', val: fmt(r.c.best), spark: spark(r.c.runs), cmp: UC.cmp ? (i ? dd(r.c.best - top) + ' с' : 'лидер') : '' })) };
   }));
 }
 const infoHtml = (C, k, t, x) => { const last = x.runs[x.runs.length - 1], pl = C.place(k, t), tot = C.total(t);
-  return '<div class="ib"><span><b>' + x.runs.length + '</b><small>заездов</small></span><span><b>' + fmt(x.best) + '</b><small>лучшее</small></span><span><b>' + fmt(last.sec) + '</b><small>последнее</small></span>' + (UC.cmp ? '<span><b>' + pl + '-е из ' + tot + '</b><small>' + (pl > 1 ? dd(x.best - C.best[t]) + ' с' : 'лучшее на трассе') + '</small></span>' : '') + spark(x.runs) + '<button type="button" class="cpy u" data-c="' + esc(t) + '">Копировать название</button></div>'; };
+  return '<div class="ib"><span><b>' + x.runs.length + '</b><small>заездов</small></span><span><b>' + fmt(x.best) + '</b><small>лучшее</small></span><span><b>' + fmt(last.sec) + '</b><small>последнее</small></span>' + (UC.cmp ? '<span><b>' + pl + '-е из ' + tot + '</b><small>' + (pl > 1 ? dd(x.best - C.best[t]) + ' с' : 'лучшее на трассе') + '</small></span>' : '') + spark(x.runs) + '<button type="button" class="cpy u" data-c="' + esc(trkFull(t) || t) + '">Копировать название</button></div>'; };
 function viewRoll() {
   const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', 'Тренер добавит трассы на сайте.');
   if (!C.P.length) return none('Ученики не найдены', '');
@@ -358,7 +358,7 @@ function copyText(t) {
   try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, fb); return; } } catch (e) {}
   fb();
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.cpy'); if (!b) return; e.stopPropagation(); copyText(b.dataset.cSel ? E.track : b.dataset.c); }, true);
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.cpy,[data-cp]'); if (!b) return; e.stopPropagation(); copyText(b.dataset.cp || (b.dataset.cSel ? (trkFull(E.track) || E.track) : b.dataset.c)); }, true);
 
 /* ---------- запись и правка времени ---------- */
 const mineRows = () => (data['Заезды'] || []).filter(l => dkey(l['Дата']) === dkey(todayStr())).map(l => ({ 'Пилот': l['Пилот'], 'Трасса': l['Трасса'], 'Время круга': l['Время круга'], 'Формат': l['Формат'], 'Аварии': l['Аварии'], 'Дрон': l['Дрон'] }));
@@ -472,6 +472,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && E.open) cl
 const _ra = renderAll;
 renderAll = function () { _ra.apply(this, arguments); try { if (E.open) { if (!E.busy && !(document.activeElement && /INPUT/.test(document.activeElement.tagName) && g('ucSheet').contains(document.activeElement))) sheetDraw(); } else { calc(); ctlDraw(); topDraw(); mainDraw(false); } } catch (e) {} };
 document.documentElement.classList.add('uc');
-document.title = 'Ученики и трассы - клуб «Взлёт»';
-if (typeof data !== 'undefined' && data) all(true); else g('ucTop').innerHTML = '<div class="uc-ttl"><b>Ученики и трассы</b><small>загружаю…</small></div>';
+document.title = 'Рейтинг пилотов - клуб «Взлёт»';
+if (typeof data !== 'undefined' && data) all(true); else g('ucTop').innerHTML = '<div class="uc-ttl"><b>Рейтинг пилотов</b><small>загружаю…</small></div>';
 })();

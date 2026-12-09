@@ -204,3 +204,17 @@ li.sopen .inf{opacity:1;transform:none;transition:opacity .7s var(--ease) 1.3s,t
 .us-l .cpy{margin-left:12px;min-height:30px;font-size:10px}
 .tfo .cpy{margin-left:0}
 @media(hover:none){.cpy::after{transform:scaleX(1);opacity:.45}}
+/* ===== цвета результата: зелёный хорошо, жёлтый хуже, красный плохо, тёмный - не летал ===== */
+.h5{background:linear-gradient(90deg,rgba(60,220,120,.38),rgba(60,220,120,.2))}
+.h4{background:rgba(70,210,120,.22)}
+.h3{background:rgba(240,210,70,.2)}
+.h2{background:rgba(245,170,60,.2)}
+.h1{background:rgba(240,80,90,.24)}
+.uc-tb td.x,.uc-tb td.x button{background:rgba(2,3,12,.72);color:var(--faint)}
+.pa-r.h5{border-color:rgba(60,220,120,.7)}.pa-r.h5 em,.tw.h5 em{color:#7dffb0;text-shadow:0 0 14px rgba(60,220,120,.4)}
+.tw.h5{background-image:var(--hl),linear-gradient(90deg,rgba(60,220,120,.14),transparent 70%)}
+.tw.h4 em{color:#a8f0c0}.tw.h3 em{color:#f3e48a}.tw.h2 em{color:#ffc87a}.tw.h1 em{color:#ff9aa2}
+.tw.todo{background:rgba(2,3,12,.5)}
+.uc-leg .h5{background:rgba(60,220,120,.4)}
+.cph{cursor:pointer}
+@media(hover:hover){.cph:hover span{color:#fff;text-decoration:underline}}
