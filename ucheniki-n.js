@@ -29,9 +29,11 @@ const pct = v => Math.round(v * 100) + '%';
 const metric = (p, n) => { const m = { runs: p.runs, avg: p.runs ? pct(p.avg) : '-', gold: p.gold, podium: p.podium, rate: pct(p.rate) }[UC.sort]; return m !== undefined ? m : '<b>' + p.done + '</b>/' + n; };
 const UC = { sim: '', d: '', view: 'pilot', foldOpen: 0, cmp: 1, sort: 'name', q: '', pilot: '', back: '', open: '', pkOpen: 0 };
 try { const sv = JSON.parse(localStorage.getItem(LSK) || '{}'); ['sim', 'd', 'view', 'cmp', 'sort'].forEach(k => { if (sv[k] !== undefined) UC[k] = sv[k]; }); } catch (e) {}
+let GO = 0; try { GO = sessionStorage.getItem('vzlet_uc_go'); sessionStorage.removeItem('vzlet_uc_go'); } catch (e) {}
+if (!GO) { UC.view = 'start'; UC.back = ''; } else UC.back = 'start';
 if (!UC.sim) UC.sim = (window.SRX && window.SRX.SR.sim) || '';
 if (!UC.d) UC.d = (window.SRX && window.SRX.SR.d) || '';
-const save = () => { try { localStorage.setItem(LSK, JSON.stringify({ sim: UC.sim, d: UC.d, view: UC.view, cmp: UC.cmp, sort: UC.sort })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(LSK, JSON.stringify({ sim: UC.sim, d: UC.d, view: (UC.view === 'start' ? 'table' : UC.view), cmp: UC.cmp, sort: UC.sort })); } catch (e) {} };
 const E = { open: 0, pilot: '', track: '', crash: 0, msg: '', busy: 0 };
 let CALC = null;
 
@@ -83,18 +85,20 @@ const root = document.createElement('div'); root.id = 'ucScreen'; root.className
 root.innerHTML = '<div class="uc-top" id="ucTop"></div><div class="uc-ctl" id="ucCtl"></div><div class="uc-main" id="ucMain"><div class="uc-opt" id="ucOpt"></div><div id="ucBody"></div></div><div class="uc-sheet" id="ucSheet" hidden></div>';
 document.body.appendChild(root);
 
-const backBtn = () => UC.back ? '<button type="button" class="uc-back" id="ucBack"><span>Назад</span></button>' : '<a class="uc-back" id="ucBack" href="' + pageUrl(0) + '"><span>Назад</span></a>';
+const backBtn = () => (UC.back || UC.view !== 'start') ? '<button type="button" class="uc-back" id="ucBack"><span>Назад</span></button>' : '<a class="uc-back" id="ucBack" href="' + pageUrl(0) + '"><span>Назад</span></a>';
 function topDraw() {
   const vil = VIEW === 'all' ? 'все площадки' : (VIEW === 'irtysh' ? 'с. Иртыш' : seloName(VIEW));
   const sel = (SELA && SELA.length > 1) ? '<select id="ucVil" aria-label="Площадка">' + SELA.map(s => '<option value="' + esc(s.id) + '"' + (s.id === VIEW ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '<option value="all"' + (VIEW === 'all' ? ' selected' : '') + '>Все площадки</option></select>' : '';
   const role = ROLE ? '<button type="button" class="uc-b" id="ucPin">Выйти<span class="uc-rl"> · ' + (ROLE === 'admin' ? 'Тренер' : ROLE === 'teacher' ? 'Педагог' : 'Помощник') + '</span></button>' : '<button type="button" class="uc-b" id="ucPin">Войти</button>';
-  g('ucTop').innerHTML = '<div class="uc-ttl"><b>Рейтинг пилотов</b><small>клуб "Взлёт" · ' + esc(vil) + '</small></div><div class="uc-tools">' + sel + role + '' + backBtn() + '</div>';
+  g('ucTop').innerHTML = '<div class="uc-ttl"><b>Рейтинг пилотов</b><small>' + (UC.view === 'start' ? 'клуб "Взлёт" · выбор' : '<button type="button" class="uc-crumb" id="ucCrumb">' + esc(vil.replace('с. ', '')) + ' · ' + esc(simLbl(UC.sim)) + (UC.sim === 'Квадросим' ? '' : ' · ' + esc(UC.d)) + '</button>') + '</small></div><div class="uc-tools">' + sel + role + '' + backBtn() + '</div>';
   const v = g('ucVil'); if (v) v.onchange = () => { const u = selUrl(); u.hash = ''; u.searchParams.delete('rating'); u.searchParams.set('selo', v.value); u.searchParams.set('ucheniki', '1'); location.href = u.toString(); };
-  const bk = g('ucBack'); if (bk && bk.tagName === 'BUTTON') bk.onclick = () => { UC.view = UC.back; UC.back = ''; save(); all(true); };
+  const bk = g('ucBack'); if (bk && bk.tagName === 'BUTTON') bk.onclick = () => { const to = UC.back || 'start'; UC.view = to; if (to === 'start' || !UC.back) UC.back = ''; else UC.back = (to === 'pilot' || to === 'roll' || to === 'table' || to === 'tracks' || to === 'cards') ? 'start' : ''; save(); all(true); };
+  const cr = g('ucCrumb'); if (cr) cr.onclick = () => { UC.view = 'start'; UC.back = ''; all(true); };
   g('ucPin').onclick = () => { if (ROLE) logout(); else openLogin(); };
 }
 
 function ctlDraw() {
+  if (UC.view === 'start') { g('ucOpt').innerHTML = ''; g('ucCtl').innerHTML = ''; return; }
   const C = CALC, S = sims();
   const nD = d => new Set(laps().filter(l => l.drone === d && simOf(l.track) === UC.sim).map(l => normName(l.pilot))).size;
   g('ucOpt').innerHTML =
@@ -170,14 +174,14 @@ function treeItem(it, j, n) {
   const laps = (it.runs || []).slice().reverse();
   return '<li class="hs' + (UC['oT' + it.id] === it.key ? ' sopen' : '') + '" data-key="' + esc(it.key) + '" style="--k:' + j + ';--rk:' + (n - j - 1) + '"><button type="button" class="tw ' + it.cls + '" aria-expanded="false"><span class="t"><b>' + it.title + '</b><small>' + it.sub + '</small></span>' + (it.spark || '') + '<em>' + it.val + '</em><u>' + (it.cmp || '') + '</u></button><i class="thl"></i>' +
     '<div class="tsb"><ul>' + (it.info ? '<li class="inf" style="--k:0;--rk:' + (laps.length + 1) + '">' + it.info + '</li>' : '') + laps.map((l, q) => '<li style="--k:' + (q + 1) + ';--rk:' + (laps.length - q) + '">' + lapHtml(l, it.p, it.t, it.best) + '</li>').join('') +
-    (canWrite() ? '<li class="ac" style="--k:' + (laps.length + 1) + ';--rk:0"><button type="button" class="uc-plus u" data-p="' + esc(it.p) + '" data-t="' + esc(it.t) + '">Вписать время</button></li>' : '') + '</ul></div></li>';
+    (canWrite() ? (!writeCheck() ? '<li class="acx qxk" style="--k:' + (laps.length + 1) + ';--rk:0"><div class="qxr"><input class="qxt" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="12" placeholder="Новое время: 49.35" aria-label="Новое время" data-p="' + esc(it.p) + '" data-t="' + esc(it.t) + '"><span class="qxc"><button type="button" class="qxm" aria-label="Меньше аварий">-</button><b>0</b><button type="button" class="qxp" aria-label="Больше аварий">+</button><small>аварий</small></span><button type="button" class="qxs">Записать</button></div></li>' : '<li class="acx" style="--k:' + (laps.length + 1) + ';--rk:0"><button type="button" class="uc-plus u" data-p="' + esc(it.p) + '" data-t="' + esc(it.t) + '">Вписать время</button></li>') : '') + '</ul></div></li>';
 }
 function treeHtml(id, cols) {
   const open = UC['o' + id];
   return '<div class="tre" id="tr" data-id="' + id + '"><i class="tr-rule"></i>' + cols.map((c, i) => {
     const n = c.items.length + 1, on = open === c.key;
     return '<div class="tc' + (on ? ' open' : '') + (c.empty ? ' empty' : '') + '" data-key="' + esc(c.key) + '" style="--k:' + i + ';--kk:' + Math.min(i, 14) + ';--n:' + n + '"><button type="button" class="th" aria-expanded="' + on + '"><span class="t">' + c.title + '</span>' + (c.meta ? '<span class="m">' + c.meta + '</span>' : '') + (c.sum ? '<span class="sm">' + c.sum.map(x => '<span><b>' + x[0] + '</b><small>' + x[1] + '</small></span>').join('') + '</span>' : '') + '<span class="pl" aria-hidden="true"></span><i class="dvd a"></i><i class="dvd b"></i></button>' +
-      '<div class="tl"><ul>' + (c.items.length ? c.items.map((it, j) => treeItem(Object.assign({ id: id }, it), j, c.items.length)).join('') : '<li class="no"><p>' + (c.none || 'Пока нет заездов.') + '</p></li>') + '</ul>' + (c.foot || '') + '</div></div>';
+      '<div class="tl"><ul>' + (c.items.length ? c.items.map((it, j) => it.raw ? it.raw(j, c.items.length) : treeItem(Object.assign({ id: id }, it), j, c.items.length)).join('') : '<li class="no"><p>' + (c.none || 'Пока нет заездов.') + '</p></li>') + '</ul>' + (c.foot || '') + '</div></div>';
   }).join('') + '</div>';
 }
 function treeGeo() {
@@ -227,6 +231,28 @@ function viewTracks() {
 }
 const infoHtml = (C, k, t, x) => { const last = x.runs[x.runs.length - 1], pl = C.place(k, t), tot = C.total(t);
   return '<div class="ib"><span><b>' + x.runs.length + '</b><small>заездов</small></span><span><b>' + fmt(x.best) + '</b><small>лучшее</small></span><span><b>' + fmt(last.sec) + '</b><small>последнее</small></span>' + (UC.cmp ? '<span><b>' + pl + '-е из ' + tot + '</b><small>' + (pl > 1 ? dd(x.best - C.best[t]) + ' с' : 'лучшее на трассе') + '</small></span>' : '') + spark(x.runs) + '<button type="button" class="cpy u" data-c="' + esc(trkFull(t) || t) + '">Копировать название</button></div>'; };
+/* ---------- шаг 0: ветвление "село -> симулятор -> класс дрона" ---------- */
+const simHasClasses = m => m !== 'Квадросим';
+function wizClassFor(m) { let best = DTYPES[0], n = -1; DTYPES.forEach(d => { const k = laps().filter(l => l.drone === d && simOf(l.track) === m).length; if (k > n) { n = k; best = d; } }); return best; }
+function viewStart() {
+  const V = (SELA && SELA.length ? SELA : [{ id: 'irtysh', name: 'Иртыш' }]).map(x => ({ id: x.id, name: x.name })).concat((SELA && SELA.length > 1) ? [{ id: 'all', name: 'Все площадки' }] : []);
+  if (!UC.oW) UC.oW = VIEW;
+  const S = sims();
+  const cols = V.map(v => ({ key: v.id, title: esc(v.name), meta: v.id === VIEW ? 'выбрано сейчас' : (v.id === 'all' ? 'сводка по всем' : 'село'), sum: null, foot: '',
+    items: S.map(m => ({ key: m, raw: (j, n) => {
+      const st = ' style="--k:' + j + ';--rk:' + (n - j - 1) + '"', ds = simHasClasses(m);
+      const nD = d => new Set(laps().filter(l => l.drone === d && simOf(l.track) === m).map(l => normName(l.pilot))).size;
+      const head = '<button type="button" class="tw h0"' + (ds ? ' aria-expanded="false"' : ' data-wz="' + esc(v.id) + '|' + esc(m) + '|' + esc(wizClassFor(m)) + '"') + '><span class="t"><b>' + esc(simLbl(m)) + '</b><small>' + (ds ? 'дальше - класс дрона' : 'сразу трассы и таблица') + '</small></span><em>' + (ds ? '' : '›') + '</em></button><i class="thl"></i>';
+      const sub = ds ? '<div class="tsb"><ul>' + DTYPES.map((d, q) => '<li style="--k:' + q + ';--rk:' + (DTYPES.length - q) + '"><button type="button" class="lp wz" data-wz="' + esc(v.id) + '|' + esc(m) + '|' + esc(d) + '"><span class="d">' + esc(d) + '</span><b></b><small>' + (v.id === VIEW ? nD(d) + ' ' + plural(nD(d), 'ученик', 'ученика', 'учеников') : '') + '</small><i>открыть ›</i></button></li>').join('') + '</ul></div>' : '';
+      return '<li class="hs' + (UC.oTW === m + '@' + v.id ? ' sopen' : '') + '" data-key="' + esc(m + '@' + v.id) + '"' + st + '>' + head + sub + '</li>'; } })) }));
+  return '<div class="rl-hint">Выберите село, потом симулятор и класс дрона - откроются трассы, ученики и таблица с рейтингами. Стрелка "Назад" всегда возвращает на шаг.</div>' + treeHtml('W', cols);
+}
+function wizGo(str) {
+  const [selo, sim, d] = str.split('|');
+  UC.sim = sim; UC.d = d; UC.view = 'table'; UC.back = 'start'; save();
+  if (selo !== VIEW) { try { sessionStorage.setItem('vzlet_uc_go', '1'); } catch (e) {} const u = selUrl(); u.hash = ''; u.searchParams.delete('rating'); u.searchParams.set('selo', selo); u.searchParams.set('ucheniki', '1'); location.href = u.toString(); return; }
+  all(true);
+}
 function viewRoll() {
   const C = CALC; if (!C.TS.length) return none('Трасс у этого симулятора пока нет', 'Тренер добавит трассы на сайте.');
   if (!C.P.length) return none('Ученики не найдены', '');
@@ -327,7 +353,7 @@ function mainDraw2(anim) {
   const m = g('ucMain'), b0 = g('ucBody'), top = m.scrollTop;
   FIRST = 0;
   calc();
-  let h = ({ roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
+  let h = ({ start: viewStart, roll: viewRoll, table: viewTable, cards: viewCards, tracks: viewTracks, pilot: viewPilot }[UC.view] || viewTable)();
   if (UC.view === 'table' || UC.view === 'cards') {
     const mk = UC.view === 'table' ? '<div class="uc-hint">' : '<div class="uc-cards">', i = h.indexOf(mk);
     if (i > 0) h = dvPage([{ t: 'Сводка', s: esc(UC.d), h: h.slice(0, i) }, { t: UC.view === 'table' ? 'Таблица' : 'Карточки', s: UC.view === 'table' ? 'ученики и трассы' : 'по ученикам', h: h.slice(i) }]);
@@ -340,6 +366,9 @@ function mainDraw2(anim) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.classList.contains('uc-nm') || b.classList.contains('uc-card')) { UC.back = UC.view; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
     if (b.classList.contains('pa-fold')) { UC.foldOpen = UC.foldOpen ? 0 : 1; b.setAttribute('aria-expanded', String(!!UC.foldOpen)); b.parentNode.classList.toggle('open', !!UC.foldOpen); return; }
+    if (b.classList.contains('qxm') || b.classList.contains('qxp')) { const n = b.parentNode.querySelector('b'); n.textContent = Math.max(0, (+n.textContent || 0) + (b.classList.contains('qxp') ? 1 : -1)); return; }
+    if (b.classList.contains('qxs')) { quickSave(b.closest('.qxr')); return; }
+    if (b.dataset.wz) { wizGo(b.dataset.wz); return; }
     if (b.classList.contains('th')) { colToggle(b); return; }
     if (b.classList.contains('tw')) { subToggle(b); return; }
     if (b.classList.contains('rl-all')) { UC.back = 'roll'; UC.view = 'pilot'; UC.pilot = b.dataset.p; save(); all(true); return; }
@@ -350,6 +379,21 @@ function mainDraw2(anim) {
   };
 }
 function all(anim) { calc(); ctlDraw(); topDraw(); mainDraw(anim !== false); }
+
+/* быстрая запись времени прямо в раскрытой трассе (без окна) */
+async function quickSave(row) {
+  if (!row || row._busy) return;
+  const inp = row.querySelector('.qxt'), raw = (inp.value || '').trim().replace(',', '.'), name = inp.dataset.p, t = inp.dataset.t;
+  if (!lapSec(raw)) { inp.classList.add('bad'); toast('Проверьте время - пример 49.35 или 1:05.32', 'bad'); return; }
+  const wc = writeCheck(); if (wc) { toast(wc, 'bad'); return; }
+  const cr = +row.querySelector('.qc b').textContent || 0, known = allPilots().find(x => normName(x['Пилот']) === normName(name)), pn = known ? known['Пилот'] : name;
+  const btn = row.querySelector('.qxs'); row._busy = 1; btn.disabled = true; btn.textContent = 'Записываю…';
+  try { await addLap({ 'Пилот': pn, 'Трасса': t, 'Время круга': lapStore(raw), 'Формат': trackFmt(t) || UC.sim, 'Аварии': String(cr), 'Дрон': dStore(UC.d, '') });
+    curTrack = t; renderAll(); toast('Записано: ' + pnm(pn) + ' - ' + fmt(lapSec(raw)), 'ok'); }
+  catch (e) { toast('Не записалось: ' + e.message, 'bad'); row._busy = 0; btn.disabled = false; btn.textContent = 'Записать'; }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('qxt')) { e.preventDefault(); quickSave(e.target.closest('.qxr')); } });
+document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('qxt')) e.target.classList.remove('bad'); });
 
 /* копирование названия трассы (чтобы вставить в симуляторе) */
 function copyText(t) {
@@ -404,6 +448,7 @@ function sheetDraw(first) {
   el.innerHTML = '<div class="us-bg" id="usBg"></div><div class="us-card" role="dialog" aria-modal="true" aria-label="Заезды ученика"><div class="us-h"><b>Заезды и время</b><button type="button" class="uc-b on" id="usX">Готово</button></div><div class="us-body">' +
     '<label class="us-l">Ученик (имя и класс)<input id="usN" list="usPl" autocomplete="off" maxlength="60" placeholder="Например: Иван (7 класс)" value="' + esc(old.name != null ? old.name : E.pilot) + '"></label><datalist id="usPl">' + allPilots().map(p => '<option value="' + esc(p['Пилот']) + '">').join('') + '</datalist>' +
     '<div class="us-l">Трасса <button type="button" class="cpy u" data-c-sel="1">Копировать название</button></div><div class="uc-chips wrap" id="usTr">' + (C.TS.length ? C.TS.map(t => '<button type="button" class="' + (t === E.track ? 'on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('') : '<span class="uc-dim">Трасс нет - добавьте на сайте</span>') + '</div>' +
+    '<label class="us-l">Новая трасса - вставьте название из симулятора<input id="usNT" maxlength="90" autocomplete="off" placeholder="Вставьте сюда (Ctrl+V)" value="' + esc(E.track && !C.TS.includes(E.track) ? E.track : '') + '"></label>' + (E.track && !C.TS.includes(E.track) ? '<p class="us-ok">Новая трасса: ' + esc(E.track) + ' - появится в списке после записи</p>' : '') +
     '<div class="us-ctx">' + esc(simLbl(UC.sim)) + ' · класс дрона: <button type="button" class="us-dr" id="usDr">' + esc(UC.d) + ' ⇄</button></div>' +
     '<div class="us-l">Заезды на этой трассе' + (runs.length ? ' (' + runs.length + ')' : '') + '</div>' +
     (runs.length ? '<div class="us-runs">' + runs.map(l => { const ok = canEditLap(l), isB = c && l.sec === c.best;
@@ -419,6 +464,7 @@ function sheetDraw(first) {
   g('usBg').onclick = closeSheet; g('usX').onclick = closeSheet;
   const nameIn = g('usN'); nameIn.oninput = () => { E.pilot = nameIn.value; preview(); };
   nameIn.onchange = () => { E.pilot = nameIn.value; E.msg = ''; sheetDraw(); };
+  g('usNT').onchange = () => { const v = g('usNT').value.trim().replace(/\s+/g, ' '); if (v) { const ex = C.TS.find(x => x === v || trkFull(x) === v); E.track = ex || v; UC.lastT = E.track; E.msg = ''; sheetDraw(); } };
   g('usTr').onclick = e => { const b = e.target.closest('button'); if (!b) return; E.track = b.dataset.t; UC.lastT = E.track; E.msg = ''; sheetDraw(); };
   g('usDr').onclick = () => { UC.d = DTYPES[(DTYPES.indexOf(UC.d) + 1) % DTYPES.length]; save(); E.msg = ''; sheetDraw(); };
   const lg = g('usLogin'); if (lg) lg.onclick = () => { closeSheet(); openLogin(); };
@@ -461,7 +507,8 @@ async function doSave() {
   const md = (g('usM') ? g('usM').value : '').trim().replace(/\s+/g, ' ').replace(/\//g, ' ');
   const row = { 'Пилот': pn, 'Трасса': t, 'Время круга': lapStore(raw), 'Формат': trackFmt(t) || UC.sim, 'Аварии': String(E.crash), 'Дрон': dStore(UC.d, md) };
   const btn = g('usS'); E.busy = 1; btn.disabled = true; btn.textContent = 'Записываю…';
-  try { await addLap(row); curTrack = t; const prev = cellOf(normName(pn), t); E.pilot = pn; E.crash = 0; renderAll(); calc();
+  try { if (ROLE !== 'helper' && !(data['Трассы'] || []).some(x => String(x['Название']).trim() === t) && !tracksOf(UC.sim).includes(t)) await postSheet('Трассы', (data['Трассы'] || []).concat([{ 'Название': t, 'Формат': UC.sim, 'Описание': '' }]));
+    await addLap(row); curTrack = t; const prev = cellOf(normName(pn), t); E.pilot = pn; E.crash = 0; renderAll(); calc();
     const c = cellOf(normName(pn), t); E.msg = 'Записано: ' + pnm(pn) + ' - ' + fmt(lapSec(raw)) + (c && c.runs.length > 1 && lapSec(raw) <= c.best ? ' (лучшее время на трассе у ученика)' : ''); toast('Записано', 'ok'); sheetDraw(); }
   catch (e) { toast('Не записалось: ' + e.message, 'bad'); const b = g('usS'); if (b) { b.disabled = false; b.textContent = 'Записать'; } }
   E.busy = 0;
